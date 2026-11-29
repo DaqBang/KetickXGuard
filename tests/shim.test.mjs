@@ -1,7 +1,7 @@
 const store = new Map();
 globalThis.localStorage = { getItem:k=>store.has(k)?store.get(k):null, setItem:(k,v)=>store.set(k,String(v)), removeItem:k=>store.delete(k), key:i=>[...store.keys()][i], get length(){return store.size} };
 globalThis.window = { addEventListener(){} };
-const m = await import(process.argv[2]);
+const m = await import(process.argv[2] ? new URL(process.argv[2], 'file://' + process.cwd() + '/').href : '../ketick-db.js');
 const assert = (c,msg)=>{ if(!c){console.error('FAIL',msg);process.exit(1)} console.log('ok',msg) };
 const db = m.getFirestore();
 const col = m.collection(db,'accounting');
