@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Personnel Control | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #020617; color: white; min-height: 100vh; -webkit-tap-highlight-color: transparent; }
+        .glass { background: rgba(255, 255, 255, 0.02); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.05); }
+
+        .input-field { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 14px; color: white; width: 100%; outline: none; transition: 0.3s; font-size: 13px; font-weight: 600; }
+        .input-field:focus { border-color: #3b82f6; background: rgba(59, 130, 246, 0.05); box-shadow: 0 0 20px rgba(59, 130, 246, 0.1); }
+        select.input-field option { background: #0f172a; }
+
+        .module-checkbox:checked + .module-card { border-color: #3b82f6; background: rgba(59, 130, 246, 0.1); transform: translateY(-2px); }
+        .module-checkbox:checked + .module-card i { color: #3b82f6; }
+        .module-checkbox:checked + .module-card span { color: white; }
+        .module-card { cursor: pointer; transition: all 0.3s; border: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 15px; background: rgba(255,255,255,0.02); }
+
+        .btn-primary { background: #3b82f6; color: white; border-radius: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; transition: 0.3s; box-shadow: 0 10px 20px rgba(59, 130, 246, 0.2); }
+        .btn-primary:active { scale: 0.95; box-shadow: none; }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-item { animation: slideIn 0.4s ease-out forwards; }
+    </style>
+</head>
+<body class="p-6 pb-32 no-scrollbar">
+
+    <div class="mb-10 flex justify-between items-end">
+        <div>
+            <h1 class="text-3xl font-black tracking-tighter text-blue-500 uppercase leading-none">Personnel</h1>
+            <h1 class="text-3xl font-black tracking-tighter text-white uppercase mt-1">Registry</h1>
+            <p class="text-[9px] font-black text-slate-500 uppercase tracking-[0.3em] mt-3 italic">Control Panel Level 1</p>
+        </div>
+        <div class="w-12 h-12 glass rounded-2xl flex items-center justify-center border border-blue-500/20">
+            <i class="fas fa-user-gear text-blue-500"></i>
+        </div>
+    </div>
+
+    <div id="form-container" class="p-8 glass rounded-[3rem] border border-white/5 mb-12 shadow-2xl relative overflow-hidden">
+        <h3 id="form-title" class="text-[10px] font-black mb-8 uppercase tracking-[0.3em] text-blue-400 flex items-center gap-2">
+            <span class="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></span>
+            Daftar Profil Baru
+        </h3>
+
+        <div class="space-y-8">
+            <div class="flex flex-col items-center">
+                <div class="relative group">
+                    <img id="previewAvatar" alt="Avatar"
+                         class="w-28 h-28 rounded-[2.5rem] border-4 border-white/10 object-cover shadow-2xl transition-all group-hover:border-blue-500/50 group-hover:scale-105">
+                    <label for="imgUpload" class="absolute -bottom-2 -right-2 w-11 h-11 bg-blue-600 rounded-2xl flex items-center justify-center cursor-pointer shadow-xl border-4 border-[#020617] hover:bg-blue-500 active:scale-90 transition">
+                        <i class="fas fa-camera text-sm text-white"></i>
+                        <input type="file" id="imgUpload" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                    </label>
+                </div>
+            </div>
+
+            <div class="space-y-5">
+                <input type="hidden" id="edit-id">
+
+                <div class="relative">
+                    <input type="text" id="new-name" maxlength="40" class="input-field pl-12" placeholder="NAMA PENUH PERSONNEL">
+                    <i class="fas fa-signature absolute left-5 top-1/2 -translate-y-1/2 text-slate-600 text-xs"></i>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="relative">
+                        <!-- type=password + inputmode numeric: PIN tidak terdedah & '0' di depan tidak hilang -->
+                        <input type="password" id="new-pin" inputmode="numeric" autocomplete="new-password" maxlength="4"
+                               class="input-field pl-12 tracking-[0.5em]" placeholder="PIN"
+                               oninput="this.value = this.value.replace(/\D/g, '').slice(0, 4)">
+                        <i class="fas fa-lock-open absolute left-5 top-1/2 -translate-y-1/2 text-slate-600 text-xs"></i>
+                    </div>
+                    <div class="relative">
+                        <select id="new-role" class="input-field pl-12 appearance-none" onchange="autoSelectModules()">
+                            <option value="staff">LEVEL 3: STAFF</option>
+                            <option value="admin">LEVEL 2: ADMIN</option>
+                            <option value="owner">LEVEL 1: OWNER</option>
+                        </select>
+                        <i class="fas fa-shield-halved absolute left-5 top-1/2 -translate-y-1/2 text-slate-600 text-xs"></i>
+                    </div>
+                </div>
+                <p id="pin-hint" class="hidden text-[8px] font-bold text-slate-500 uppercase tracking-widest ml-2">Biarkan PIN kosong untuk kekalkan PIN lama.</p>
+
+                <div class="pt-4">
+                    <p class="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] mb-4 ml-2 italic">Konfigurasi Akses Modul:</p>
+                    <div class="grid grid-cols-2 gap-3" id="module-list">
+                        <label class="block">
+                            <input type="checkbox" value="pos" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-cash-register text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Terminal POS</span></div>
+                        </label>
+                        <label class="block">
+                            <input type="checkbox" value="stock" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-boxes-stacked text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Inventory</span></div>
+                        </label>
+                        <label class="block">
+                            <input type="checkbox" value="HR" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-user-group text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">HR Management</span></div>
+                        </label>
+                        <label class="block">
+                            <input type="checkbox" value="GUARDIAN" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-user-secret text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Guardian</span></div>
+                        </label>
+                        <label class="block">
+                            <input type="checkbox" value="accounting" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-calculator text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Accounting</span></div>
+                        </label>
+                        <label class="block">
+                            <input type="checkbox" value="setting" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-users-gear text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">User System</span></div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 pt-4">
+                    <button id="btn-submit" onclick="saveUser()" class="btn-primary flex-1 py-5 text-[11px]">Simpan Personnel</button>
+                    <button id="btn-cancel" onclick="resetForm()" class="hidden w-16 bg-slate-800 text-white rounded-[1.5rem] flex items-center justify-center active:scale-90 transition"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="user-registry-list" class="space-y-4">
+        <p class="text-center text-slate-600 text-[9px] font-black uppercase tracking-[0.4em] animate-pulse">Sinkronisasi Registry...</p>
+    </div>
+
+    <script type="module">
+        import { getFirestore, doc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs, query, serverTimestamp, esc } from './ketick-db.js';
+
+        window.db = getFirestore();
+        window.fs = { doc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs, query, serverTimestamp };
+        window.esc = esc;
+
+        initRegistry();
+    </script>
+
+    <script>
+        const DEFAULT_AVATAR = (name) => `https://ui-avatars.com/api/?name=${encodeURIComponent(name || 'User')}&background=3b82f6&color=fff&bold=true`;
+        const ROLE_RANK = { owner: 0, admin: 1, staff: 2 };
+        let base64Image = "";
+        let usersById = {}; // cache untuk edit — tiada data (PIN/gambar) dalam atribut HTML
+
+        document.getElementById('previewAvatar').src = DEFAULT_AVATAR();
+
+        function getSysUser() {
+            try {
+                const u = window.parent && window.parent !== window && window.parent.getSystemUser && window.parent.getSystemUser();
+                if (u && u.name) return u;
+            } catch (e) {}
+            return { name: "SYSTEM_ROOT", role: "OWNER" };
+        }
+
+        function initRegistry() {
+            if (!window.db) return setTimeout(initRegistry, 300);
+            autoSelectModules();
+            loadUserRegistry();
+        }
+
+        function autoSelectModules() {
+            if (document.getElementById('edit-id').value) return;
+            const role = document.getElementById('new-role').value;
+            document.querySelectorAll('.module-checkbox').forEach(cb => {
+                if (role === 'owner') cb.checked = true;
+                else if (role === 'admin') cb.checked = cb.value !== 'setting';
+                else cb.checked = ['pos', 'stock'].includes(cb.value);
+            });
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) return alert("Fail mesti gambar.");
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    // Crop segi empat tengah 160x160 — kecil untuk localStorage
+                    const SIZE = 160;
+                    const s = Math.min(img.width, img.height);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = SIZE; canvas.height = SIZE;
+                    canvas.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, SIZE, SIZE);
+                    base64Image = canvas.toDataURL('image/jpeg', 0.7);
+                    document.getElementById('previewAvatar').src = base64Image;
+                };
+                img.onerror = () => alert("Gambar tidak boleh dibaca.");
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = ""; // benarkan pilih fail sama semula
+        }
+
+        async function logToGuardian(action, detail) {
+            const u = getSysUser();
+            try {
+                await window.fs.addDoc(window.fs.collection(window.db, "audit_logs"), {
+                    staf: u.name, peranan: u.role,
+                    aktiviti: "REGISTRY_UPDATE",
+                    detail: `${action}: ${detail}`,
+                    tahap: "AMARAN",
+                    sumber: "SETTING",
+                    timestamp: window.fs.serverTimestamp()
+                });
+            } catch (e) { console.error("Audit log failed", e); }
+        }
+
+        async function saveUser() {
+            const id = document.getElementById('edit-id').value;
+            const name = document.getElementById('new-name').value.trim().toUpperCase();
+            let pin = document.getElementById('new-pin').value.trim();
+            const role = document.getElementById('new-role').value;
+            const allowedModules = [...document.querySelectorAll('.module-checkbox:checked')].map(cb => cb.value);
+
+            // Edit: PIN kosong = kekalkan PIN lama
+            if (id && pin === '' && usersById[id]) pin = usersById[id].pin;
+
+            if (!name) return alert("Sila isi Nama!");
+            if (!/^\d{4}$/.test(pin)) return alert("PIN mesti tepat 4 digit nombor!");
+
+            // PIN mesti unik — login guna PIN sahaja, PIN sama = salah orang masuk
+            const clash = Object.entries(usersById).find(([uid, u]) => u.pin === pin && uid !== id);
+            if (clash) return alert("PIN ini sudah digunakan personnel lain. Pilih PIN lain.");
+
+            // Jangan biar sistem tiada OWNER (terkunci)
+            if (id && usersById[id] && usersById[id].role === 'owner' && role !== 'owner') {
+                const owners = Object.values(usersById).filter(u => u.role === 'owner').length;
+                if (owners <= 1) return alert("Mesti ada sekurang-kurangnya 1 OWNER.");
+            }
+
+            const btn = document.getElementById('btn-submit');
+            btn.disabled = true; btn.innerText = "Processing...";
+
+            const userData = {
+                name, pin, role,
+                modules: allowedModules,
+                photoURL: base64Image,
+                updatedAt: window.fs.serverTimestamp()
+            };
+
+            let ok = false;
+            try {
+                if (id) {
+                    await window.fs.updateDoc(window.fs.doc(window.db, "system_users", id), userData);
+                    await logToGuardian("EDIT_USER", name);
+                } else {
+                    userData.createdAt = window.fs.serverTimestamp();
+                    await window.fs.addDoc(window.fs.collection(window.db, "system_users"), userData);
+                    await logToGuardian("ADD_USER", name);
+                }
+                ok = true;
+            } catch (e) { alert("Ralat Simpan: " + e.message); }
+            finally {
+                btn.disabled = false;
+                if (ok) resetForm(); // resetForm set teks butang — jangan tulis ganti selepas ini
+                else btn.innerText = id ? "Update Personnel" : "Simpan Personnel";
+            }
+        }
+
+        function loadUserRegistry() {
+            window.fs.onSnapshot(window.fs.collection(window.db, "system_users"), snap => {
+                const list = document.getElementById('user-registry-list');
+                usersById = {};
+                const users = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (ROLE_RANK[a.role] ?? 9) - (ROLE_RANK[b.role] ?? 9) || String(a.name).localeCompare(String(b.name)));
+                users.forEach(u => usersById[u.id] = u);
+
+                let html = `<h3 class="text-[9px] font-black text-slate-500 uppercase tracking-[0.3em] mb-4 pl-3 italic">Personnel Aktif (${users.length})</h3>`;
+                if (!users.length) {
+                    html += `<p class="text-center text-slate-700 text-[9px] font-black uppercase tracking-[0.3em] py-10">Tiada personnel. Daftar OWNER dahulu.</p>`;
+                }
+
+                users.forEach(user => {
+                    const roleStyles = user.role === 'owner' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' :
+                                      (user.role === 'admin' ? 'bg-blue-500/10 text-blue-500 border-blue-500/20' : 'bg-slate-500/10 text-slate-500 border-white/5');
+                    const displayImg = user.photoURL || DEFAULT_AVATAR(user.name);
+                    html += `
+                        <div class="p-5 glass rounded-[2.5rem] flex justify-between items-center border border-white/5 animate-item shadow-xl active:scale-95 transition cursor-pointer"
+                             onclick="startEdit('${user.id}')">
+                            <div class="flex items-center gap-5 min-w-0">
+                                <img src="${esc(displayImg)}" alt="" class="w-14 h-14 rounded-2xl object-cover border-2 border-white/10 shadow-lg shrink-0">
+                                <div class="min-w-0">
+                                    <p class="font-black text-white uppercase text-sm tracking-tighter leading-none mb-2 truncate">${esc(user.name)}</p>
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="px-2 py-0.5 rounded-md text-[7px] font-black uppercase tracking-widest border ${roleStyles}">${esc(user.role)}</span>
+                                        <span class="text-[7px] font-bold text-slate-600 uppercase tracking-widest">${(user.modules || []).length} modul</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="event.stopPropagation(); deleteUser('${user.id}')" aria-label="Padam" class="w-11 h-11 shrink-0 rounded-2xl bg-red-500/5 text-red-500/30 hover:bg-red-500 hover:text-white transition-all flex items-center justify-center border border-red-500/10">
+                                <i class="fas fa-trash-can text-xs"></i>
+                            </button>
+                        </div>`;
+                });
+                list.innerHTML = html; // tulis sekali, bukan += dalam loop
+            });
+        }
+
+        function startEdit(id) {
+            const u = usersById[id];
+            if (!u) return;
+            document.getElementById('edit-id').value = id;
+            document.getElementById('new-name').value = u.name || '';
+            document.getElementById('new-pin').value = ''; // PIN tidak dipaparkan
+            document.getElementById('pin-hint').classList.remove('hidden');
+            document.getElementById('new-role').value = u.role || 'staff';
+            base64Image = u.photoURL || "";
+            document.getElementById('previewAvatar').src = u.photoURL || DEFAULT_AVATAR(u.name);
+
+            const mods = u.modules || [];
+            document.querySelectorAll('.module-checkbox').forEach(cb => {
+                // serasi data lama yang simpan 'Guardian'
+                cb.checked = mods.includes(cb.value) || (cb.value === 'GUARDIAN' && mods.includes('Guardian'));
+            });
+
+            document.getElementById('form-title').innerHTML = `<span class="text-blue-500 italic">EDIT MODE:</span> ${esc(u.name)}`;
+            document.getElementById('btn-submit').innerText = "Update Personnel";
+            document.getElementById('btn-cancel').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetForm() {
+            document.getElementById('edit-id').value = "";
+            document.getElementById('new-name').value = "";
+            document.getElementById('new-pin').value = "";
+            document.getElementById('pin-hint').classList.add('hidden');
+            document.getElementById('new-role').value = "staff";
+            document.getElementById('previewAvatar').src = DEFAULT_AVATAR();
+            base64Image = "";
+            document.getElementById('form-title').innerHTML = `<span class="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></span> Daftar Profil Baru`;
+            document.getElementById('btn-submit').innerText = "Simpan Personnel";
+            document.getElementById('btn-cancel').classList.add('hidden');
+            autoSelectModules();
+        }
+
+        async function deleteUser(id) {
+            const u = usersById[id];
+            if (!u) return;
+            if (u.role === 'owner' && Object.values(usersById).filter(x => x.role === 'owner').length <= 1) {
+                return alert("Tidak boleh padam OWNER terakhir. Sistem akan terkunci.");
+            }
+            if (!confirm(`AWAS: Padam rekod personnel ${u.name}? Tindakan ini tidak boleh diundur.`)) return;
+            try {
+                await window.fs.deleteDoc(window.fs.doc(window.db, "system_users", id));
+                await logToGuardian("DELETE_USER", u.name);
+                if (document.getElementById('edit-id').value === id) resetForm();
+            } catch (e) { alert("Ralat Padam: " + e.message); }
+        }
+    </script>
+</body>
+</html>

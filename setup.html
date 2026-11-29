@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>System Initialization | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #020617; color: white; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .glass { background: rgba(255, 255, 255, 0.02); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .input-field { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 14px; color: white; width: 100%; outline: none; font-size: 12px; font-weight: 700; text-align: center; }
+        .input-field:focus { border-color: #3b82f6; }
+        .loader { width: 50px; height: 50px; border: 3px solid rgba(59, 130, 246, 0.1); border-radius: 50%; border-top-color: #3b82f6; animation: spin 1s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .pulse-blue { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    </style>
+</head>
+<body class="p-6">
+
+    <div class="w-full max-w-md p-10 glass rounded-[3rem] border border-white/5 shadow-2xl text-center relative overflow-hidden">
+        <div class="absolute -top-24 -right-24 w-48 h-48 bg-blue-600/10 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-24 -left-24 w-48 h-48 bg-emerald-600/10 rounded-full blur-3xl"></div>
+
+        <div class="relative z-10">
+            <div class="w-20 h-20 bg-blue-600/10 rounded-[2.5rem] flex items-center justify-center mx-auto mb-8 border border-blue-500/20 shadow-inner">
+                <i class="fas fa-microchip text-blue-500 text-3xl pulse-blue"></i>
+            </div>
+
+            <h2 class="text-3xl font-black tracking-tighter uppercase mb-2">Local <span class="text-blue-500 italic">Core</span></h2>
+            <div id="status-container" class="min-h-[60px] flex items-center justify-center mb-6">
+                <p id="status-msg" class="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] leading-relaxed">
+                    Sedia untuk konfigurasi pangkalan data tempatan KETICK OS (peranti ini).
+                </p>
+            </div>
+
+            <div id="owner-form" class="space-y-3 mb-6 text-left">
+                <p class="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em] ml-2 italic">Akaun OWNER pertama:</p>
+                <input type="text" id="owner-name" maxlength="40" class="input-field uppercase" placeholder="NAMA OWNER">
+                <input type="password" id="owner-pin" inputmode="numeric" maxlength="4" autocomplete="new-password"
+                       class="input-field tracking-[0.6em]" placeholder="PIN 4 DIGIT"
+                       oninput="this.value = this.value.replace(/\D/g, '').slice(0, 4)">
+                <label class="flex items-center gap-3 text-[9px] font-black uppercase tracking-widest text-slate-500 ml-2 pt-1">
+                    <input type="checkbox" id="seed-stock" checked class="accent-blue-500"> Masukkan stok contoh
+                </label>
+            </div>
+
+            <div id="loader-container" class="hidden mb-10 flex justify-center">
+                <div class="loader"></div>
+            </div>
+
+            <div class="space-y-3" id="action-area">
+                <button onclick="runSetup()" id="btn-setup" class="w-full py-5 bg-blue-600 hover:bg-blue-700 text-white rounded-[1.8rem] font-black uppercase text-[11px] tracking-[0.2em] shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-3">
+                    <i class="fas fa-bolt text-[10px]"></i> <span>Mula Suntikan Data</span>
+                </button>
+
+                <button onclick="window.location.href='index.html'" id="btn-back" class="w-full py-5 glass text-slate-400 rounded-[1.8rem] font-black uppercase text-[10px] tracking-[0.2em] hover:text-white transition-all hidden border border-white/5 italic">
+                    Pergi Ke Dashboard <i class="fas fa-arrow-right ml-2"></i>
+                </button>
+
+                <div class="grid grid-cols-3 gap-2 pt-4">
+                    <button onclick="doExport()" class="py-3 glass rounded-2xl text-[8px] font-black uppercase tracking-widest text-slate-400 hover:text-white"><i class="fas fa-download block mb-1"></i>Backup</button>
+                    <label class="py-3 glass rounded-2xl text-[8px] font-black uppercase tracking-widest text-slate-400 hover:text-white cursor-pointer"><i class="fas fa-upload block mb-1"></i>Restore
+                        <input type="file" accept="application/json,.json" class="hidden" onchange="doImport(event)">
+                    </label>
+                    <button onclick="doReset()" class="py-3 glass rounded-2xl text-[8px] font-black uppercase tracking-widest text-red-500/60 hover:text-red-500"><i class="fas fa-trash block mb-1"></i>Reset</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { getFirestore, collection, doc, addDoc, setDoc, getDocs, query, where, limit, serverTimestamp, exportAll, importAll, resetAll } from './ketick-db.js';
+
+        window.db = getFirestore();
+        window.fs = { collection, doc, addDoc, setDoc, getDocs, query, where, limit, serverTimestamp };
+        window.kdb = { exportAll, importAll, resetAll };
+        checkExistingOwner();
+    </script>
+
+    <script>
+        const initialStock = [
+            { name: "KETICK PRO SNEAKERS BLACK", category: "KASUT", stock: 50, price: 189.90, sku: "KTC-SNK-01" },
+            { name: "URBAN STREETWEAR V2 WHITE", category: "KASUT", stock: 25, price: 245.00, sku: "KTC-SNK-02" },
+            { name: "PREMIUM SHOE CLEANER KIT", category: "AKSESORI", stock: 100, price: 35.00, sku: "KTC-ACC-01" },
+            { name: "KETICK DIGITAL CREDIT (100)", category: "DIGITAL", stock: 999, price: 10.00, sku: "DIG-001" },
+            { name: "AUTHORITY KEY V1", category: "SISTEM", stock: 10, price: 500.00, sku: "SYS-KEY-01" }
+        ];
+
+        let hasOwner = false;
+
+        async function checkExistingOwner() {
+            const snap = await window.fs.getDocs(window.fs.query(window.fs.collection(window.db, "system_users"), window.fs.where("role", "==", "owner"), window.fs.limit(1)));
+            hasOwner = !snap.empty;
+            if (hasOwner) {
+                document.getElementById('owner-name').closest('#owner-form').querySelector('p').innerText = "OWNER sudah wujud (diurus di Setting).";
+                document.getElementById('owner-name').classList.add('hidden');
+                document.getElementById('owner-pin').classList.add('hidden');
+            }
+        }
+
+        async function runSetup() {
+            if (!window.db) return alert("Sistem belum bersedia. Cuba lagi dalam sesaat.");
+
+            const ownerName = document.getElementById('owner-name').value.trim().toUpperCase();
+            const ownerPin = document.getElementById('owner-pin').value.trim();
+            const seedStock = document.getElementById('seed-stock').checked;
+
+            if (!hasOwner) {
+                if (!ownerName) return alert("Sila isi nama OWNER.");
+                if (!/^\d{4}$/.test(ownerPin)) return alert("PIN OWNER mesti 4 digit nombor.");
+            }
+
+            const status = document.getElementById('status-msg');
+            const btn = document.getElementById('btn-setup');
+            const loader = document.getElementById('loader-container');
+            const btnBack = document.getElementById('btn-back');
+
+            status.innerHTML = "<span class='text-blue-400'>⏳ MENYEDIAKAN LOCAL ENGINE...</span>";
+            btn.classList.add('hidden');
+            loader.classList.remove('hidden');
+
+            try {
+                // 1. OWNER pertama (tanpa ini, tiada siapa boleh login selepas reset localStorage)
+                if (!hasOwner) {
+                    await window.fs.addDoc(window.fs.collection(window.db, "system_users"), {
+                        name: ownerName, pin: ownerPin, role: "owner",
+                        modules: ["pos", "stock", "HR", "GUARDIAN", "accounting", "setting", "sales", "contact", "bank", "report", "my-invoice", "LHDNxZAKAT"],
+                        photoURL: "",
+                        createdAt: window.fs.serverTimestamp(),
+                        updatedAt: window.fs.serverTimestamp()
+                    });
+                    hasOwner = true;
+                }
+
+                // 2. Stok contoh — upsert ikut SKU (jalan berkali-kali tidak buat duplicate)
+                let count = 0;
+                if (seedStock) {
+                    for (const item of initialStock) {
+                        await window.fs.setDoc(window.fs.doc(window.db, "inventory", item.sku), {
+                            ...item,
+                            lastUpdated: window.fs.serverTimestamp(),
+                            createdBy: "SYSTEM_ROOT"
+                        }, { merge: true });
+                        count++;
+                        status.innerHTML = `<span class='text-emerald-400'>📦 MENYUNTIK DATA: ${count}/${initialStock.length}</span><br><span class='text-[8px]'>${item.name}</span>`;
+                    }
+                }
+
+                await window.fs.addDoc(window.fs.collection(window.db, "audit_logs"), {
+                    staf: "SYSTEM_ROOT", peranan: "OWNER",
+                    aktiviti: "DATABASE_INITIALIZATION",
+                    detail: `Setup selesai. ${count} item inventori disegerakkan.`,
+                    tahap: "INFO",
+                    timestamp: window.fs.serverTimestamp()
+                });
+
+                loader.classList.add('hidden');
+                document.getElementById('owner-form').classList.add('hidden');
+                status.innerHTML = "<b class='text-emerald-500 text-lg italic tracking-widest'>SETUP BERJAYA!</b><br><span class='text-[8px] text-slate-500'>DATA DISIMPAN DALAM PERANTI INI (LOCALSTORAGE)</span>";
+                btnBack.classList.remove('hidden');
+            } catch (e) {
+                loader.classList.add('hidden');
+                status.innerHTML = `<b class='text-red-500'>RALAT KRITIKAL CORE:</b><br><span class='text-[9px]'></span>`;
+                status.querySelector('span').textContent = e.message;
+                btn.classList.remove('hidden');
+                btn.querySelector('span').innerText = "CUBA LAGI";
+            }
+        }
+
+        function doExport() {
+            const blob = new Blob([window.kdb.exportAll()], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `ketick-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }
+
+        function doImport(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (!confirm("Restore akan tulis ganti data sedia ada dengan data backup. Teruskan?")) return;
+            const r = new FileReader();
+            r.onload = () => {
+                try { window.kdb.importAll(r.result); alert("Restore berjaya."); location.reload(); }
+                catch (err) { alert("Restore gagal: " + err.message); }
+            };
+            r.readAsText(file);
+        }
+
+        function doReset() {
+            if (!confirm("AWAS: Padam SEMUA data KETICK OS dalam peranti ini? Buat Backup dahulu.")) return;
+            if (prompt("Taip RESET untuk sahkan:") !== "RESET") return;
+            window.kdb.resetAll();
+            location.reload();
+        }
+    </script>
+</body>
+</html>

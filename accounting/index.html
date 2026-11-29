@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Accounting & Finance | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #020617; color: white; min-height: 100vh; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .card-income { border-top: 3px solid #10b981; background: linear-gradient(180deg, rgba(16, 185, 129, 0.05) 0%, transparent 100%); }
+        .card-expense { border-top: 3px solid #ef4444; background: linear-gradient(180deg, rgba(239, 68, 68, 0.05) 0%, transparent 100%); }
+        .card-profit { border-top: 3px solid #2563eb; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        @keyframes pulse-red { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.7; transform: scale(0.95); } }
+        .animate-alert { animation: pulse-red 1.5s infinite; }
+        /* Butang padam sentiasa nampak pada skrin sentuh (tiada hover) */
+        @media (hover: none) { .tx-del { opacity: 1 !important; } }
+    </style>
+</head>
+<body class="p-4 lg:p-8 no-scrollbar pb-24">
+
+    <div class="mb-8 flex justify-between items-start px-2">
+        <div>
+            <h2 class="text-2xl font-black tracking-tighter uppercase italic text-blue-500">Forensic <span class="text-white">Finance</span></h2>
+            <p class="text-[9px] font-bold text-slate-500 uppercase tracking-[0.3em] mt-1 italic">Audit Trail & Digital Ledger</p>
+        </div>
+        <div id="fraud-indicator" class="hidden flex items-center gap-2 bg-red-500/10 border border-red-500/20 px-3 py-1.5 rounded-full animate-alert">
+            <i class="fas fa-shield-virus text-red-500 text-[10px]"></i>
+            <span class="text-[8px] font-black text-red-500 uppercase tracking-widest">Anomali Dikesan</span>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div class="p-6 rounded-[2rem] glass card-income relative overflow-hidden group">
+            <p class="text-slate-500 text-[9px] font-black uppercase tracking-widest mb-1">Total Income</p>
+            <h3 class="text-2xl font-black text-emerald-500 tracking-tight" id="total-income">RM 0.00</h3>
+            <i class="fas fa-arrow-trend-up absolute right-[-10px] bottom-[-10px] text-5xl opacity-5 -rotate-12 group-hover:opacity-10 transition-all"></i>
+        </div>
+        <div class="p-6 rounded-[2rem] glass card-expense relative overflow-hidden group">
+            <p class="text-slate-500 text-[9px] font-black uppercase tracking-widest mb-1">Total Expenses</p>
+            <h3 class="text-2xl font-black text-red-500 tracking-tight" id="total-expenses">RM 0.00</h3>
+            <i class="fas fa-arrow-trend-down absolute right-[-10px] bottom-[-10px] text-5xl opacity-5 -rotate-12 group-hover:opacity-10 transition-all"></i>
+        </div>
+        <div class="p-6 rounded-[2rem] glass card-profit relative overflow-hidden group">
+            <p class="text-slate-500 text-[9px] font-black uppercase tracking-widest mb-1">Net Profit</p>
+            <h3 class="text-2xl font-black text-blue-500 tracking-tight" id="net-profit">RM 0.00</h3>
+            <i class="fas fa-chart-pie absolute right-[-10px] bottom-[-10px] text-5xl opacity-5 -rotate-12 group-hover:opacity-10 transition-all"></i>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div class="lg:col-span-2 glass p-6 rounded-[2.5rem] border border-white/5">
+            <div class="flex justify-between items-center mb-6 px-2">
+                <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest italic">Live Cashflow Flux</p>
+                <div class="flex gap-2">
+                    <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+                    <span class="w-2 h-2 rounded-full bg-slate-800"></span>
+                </div>
+            </div>
+            <canvas id="financeChart" height="130"></canvas>
+        </div>
+
+        <div class="glass p-6 rounded-[2.5rem] border border-amber-500/10 flex flex-col justify-between min-h-[250px]">
+            <div>
+                <p class="text-[10px] font-black text-amber-500 uppercase mb-4 tracking-widest flex items-center gap-2">
+                    <i class="fas fa-brain"></i> Risk Analysis
+                </p>
+                <div id="risk-logs" class="space-y-3 text-[10px] font-bold text-slate-400 italic">
+                    <p class="animate-pulse text-slate-600">Menganalisis integriti data...</p>
+                </div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-white/5 flex justify-between items-center">
+                <p class="text-[8px] text-slate-600 uppercase font-black tracking-widest">Integriti Ledger:</p>
+                <span id="last-check" class="text-[8px] font-black text-emerald-500 uppercase">Verified</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="mb-8 p-6 rounded-[2.5rem] glass border border-white/5">
+        <h2 class="text-[10px] font-black mb-6 flex items-center gap-2 uppercase tracking-[0.2em] italic text-blue-400">
+            <i class="fas fa-plus-circle"></i> Rekod Transaksi Berautoriti
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+            <input type="text" id="desc" maxlength="80" placeholder="Keterangan" class="p-4 rounded-2xl bg-slate-900 border border-white/5 outline-none focus:border-blue-500 text-xs text-white uppercase font-bold">
+            <input type="number" id="amount" min="0.01" step="0.01" inputmode="decimal" placeholder="Jumlah (RM)" class="p-4 rounded-2xl bg-slate-900 border border-white/5 outline-none focus:border-emerald-500 text-xs text-white font-black">
+            <select id="category" class="p-4 rounded-2xl bg-slate-900 border border-white/5 outline-none text-[10px] text-slate-400 font-bold uppercase">
+                <option value="LAIN-LAIN">Kategori</option>
+                <option value="GAJI">Gaji Staff</option>
+                <option value="SEWA">Sewa Premis</option>
+                <option value="STOK">Pembelian Stok</option>
+                <option value="UTILITI">Utiliti</option>
+                <option value="MARKETING">Marketing</option>
+                <option value="JUALAN">Hasil Jualan</option>
+            </select>
+            <select id="type" class="p-4 rounded-2xl bg-slate-900 border border-white/5 outline-none text-[10px] text-slate-400 font-bold uppercase">
+                <option value="income">Income (+)</option>
+                <option value="expense">Expense (-)</option>
+            </select>
+            <button onclick="addTransaction()" id="saveBtn" class="bg-blue-600 hover:bg-blue-700 p-4 rounded-2xl font-black transition text-[9px] uppercase tracking-widest shadow-lg shadow-blue-900/20 active:scale-95 disabled:opacity-50">
+                Commit Entry
+            </button>
+        </div>
+    </div>
+
+    <div class="rounded-[2.5rem] glass border border-white/5 overflow-hidden">
+        <div class="p-6 border-b border-white/5 flex justify-between items-center bg-white/[0.02]">
+            <h2 class="font-black uppercase text-[10px] tracking-widest text-slate-500">Master Ledger</h2>
+            <div class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <p id="syncStatus" class="text-[8px] font-black text-emerald-500 uppercase tracking-widest">Local Ledger Active</p>
+            </div>
+        </div>
+        <div id="transaction-list" class="divide-y divide-white/5 max-h-[500px] overflow-y-auto no-scrollbar">
+            <div class="p-10 text-center text-slate-600 animate-pulse text-[10px] font-black uppercase italic">Memuatkan Ledger...</div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { getFirestore, doc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, serverTimestamp, esc } from '../ketick-db.js';
+
+        window.db = getFirestore();
+        window.fs = { doc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, serverTimestamp };
+        window.esc = esc;
+
+        startLiveSync();
+    </script>
+
+    <script>
+        let myChart;
+        let txCache = {}; // id -> { desc, amount }  (elak hantar data mentah ke atribut onclick)
+
+        const fmtRM = (n) => `RM ${Number(n).toLocaleString('ms-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        // Elak ralat floating point (0.1 + 0.2): kira dalam sen
+        const toSen = (n) => Math.round(parseFloat(n || 0) * 100);
+
+        function getSysUser() {
+            try {
+                const u = window.parent && window.parent !== window && window.parent.getSystemUser && window.parent.getSystemUser();
+                if (u && u.name) return u;
+            } catch (e) {}
+            return { name: "A. AUDITOR", role: "Superuser" };
+        }
+
+        // Ambil masa transaksi. Sokong 'createdAt' & 'timestamp' (modul Stock guna 'timestamp').
+        function txDate(tx) {
+            const t = tx.createdAt || tx.timestamp;
+            if (t && typeof t.toDate === 'function') return t.toDate();
+            if (t) return new Date(t);
+            return new Date();
+        }
+
+        async function reportToGuardian(aktiviti, detail, level = "KRITIKAL") {
+            const user = getSysUser();
+            try {
+                await window.fs.addDoc(window.fs.collection(window.db, "audit_logs"), {
+                    staf: user.name, peranan: user.role, aktiviti, detail, tahap: level,
+                    sumber: "ACCOUNTING",
+                    timestamp: window.fs.serverTimestamp()
+                });
+                document.getElementById('fraud-indicator').classList.remove('hidden');
+            } catch (e) {
+                // Log gagal tidak boleh halang operasi utama
+                console.error("Guardian log gagal:", e);
+            }
+        }
+
+        function initChart(labels, dataPoints) {
+            if (typeof Chart === 'undefined') return; // CDN gagal dimuat — ledger tetap berfungsi
+            const ctx = document.getElementById('financeChart').getContext('2d');
+            if (myChart) {
+                // Kemas kini terus, jangan destroy/create setiap snapshot (lebih laju, tiada flicker)
+                myChart.data.labels = labels;
+                myChart.data.datasets[0].data = dataPoints;
+                myChart.update('none');
+                return;
+            }
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [{
+                        label: 'Net Balance', data: dataPoints,
+                        borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                        fill: true, tension: 0.4, borderWidth: 3, pointRadius: 0,
+                    }]
+                },
+                options: {
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: (c) => fmtRM(c.parsed.y) } }
+                    },
+                    scales: {
+                        y: { display: false },
+                        x: { grid: { display: false }, ticks: { color: '#475569', font: { size: 8, weight: 'bold' } } }
+                    }
+                }
+            });
+        }
+
+        function startLiveSync() {
+            if (!window.db) return setTimeout(startLiveSync, 300);
+
+            const q = window.fs.query(window.fs.collection(window.db, "accounting"), window.fs.orderBy("createdAt", "desc"));
+            window.fs.onSnapshot(q, snap => {
+                const list = document.getElementById('transaction-list');
+                const riskLogs = document.getElementById('risk-logs');
+
+                if (snap.empty) {
+                    txCache = {};
+                    list.innerHTML = '<div class="p-16 text-center text-slate-700 text-[10px] font-black uppercase italic">Tiada Rekod Transaksi</div>';
+                    ['total-income', 'total-expenses', 'net-profit'].forEach(id => document.getElementById(id).innerText = fmtRM(0));
+                    riskLogs.innerHTML = '<p class="text-slate-600">Tiada data untuk dianalisis.</p>';
+                    initChart(['Mula'], [0]);
+                    return;
+                }
+
+                // Susun ikut masa (terbaru dahulu) — juga betulkan rekod lama yang guna 'timestamp'
+                const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .map(tx => ({ ...tx, _date: txDate(tx), _sen: toSen(tx.amount) }))
+                    .sort((a, b) => b._date - a._date);
+
+                let incomeSen = 0, expenseSen = 0;
+                const riskAlerts = [];
+                const seen = new Map(); // key duplicate -> count
+                txCache = {};
+                let html = "";
+
+                rows.forEach(tx => {
+                    const amt = tx._sen / 100;
+                    if (tx.type === 'income') incomeSen += tx._sen; else expenseSen += tx._sen;
+
+                    // Forensic: nilai tinggi
+                    if (amt > 5000) riskAlerts.push(`Nilai Tinggi: ${esc(tx.desc)} RM${amt.toFixed(2)}`);
+                    // Forensic: duplicate = jumlah + jenis + keterangan sama pada hari sama
+                    const dupKey = `${tx.type}|${tx._sen}|${(tx.desc || '').trim()}|${tx._date.toDateString()}`;
+                    seen.set(dupKey, (seen.get(dupKey) || 0) + 1);
+                    if (seen.get(dupKey) === 2 && tx._sen > 0) riskAlerts.push(`Potensi Duplicate: ${esc(tx.desc)} RM${amt.toFixed(2)}`);
+
+                    txCache[tx.id] = { desc: tx.desc || '', amount: amt };
+                    const dateDisplay = tx._date.toLocaleDateString('ms-MY', { day: '2-digit', month: 'short' });
+                    const isIn = tx.type === 'income';
+
+                    html += `
+                        <div class="p-5 flex justify-between items-center hover:bg-white/[0.02] transition group">
+                            <div class="flex items-center gap-4 min-w-0">
+                                <div class="w-1 h-8 shrink-0 ${isIn ? 'bg-emerald-500' : 'bg-red-500'} rounded-full opacity-40 group-hover:opacity-100 transition-all"></div>
+                                <div class="min-w-0">
+                                    <p class="font-black text-[11px] uppercase tracking-tighter text-slate-200 italic truncate">${esc(tx.desc || '-')}
+                                    <span class="ml-2 text-[7px] bg-slate-800 px-2 py-0.5 rounded-full text-blue-400 border border-white/5 font-black uppercase tracking-widest">${esc(tx.category || 'LAIN-LAIN')}</span></p>
+                                    <p class="text-[8px] text-slate-600 font-bold uppercase tracking-widest mt-1">${dateDisplay} • BY ${esc(tx.verifiedBy || '-')}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-6 shrink-0">
+                                <p class="font-black text-xs ${isIn ? 'text-emerald-500' : 'text-red-400'} tracking-tight">${isIn ? '+' : '-'} RM${amt.toFixed(2)}</p>
+                                <button onclick="secureDelete('${tx.id}')" aria-label="Padam" class="tx-del opacity-0 group-hover:opacity-100 text-slate-700 hover:text-red-500 transition-all active:scale-90"><i class="fas fa-trash-alt text-[10px]"></i></button>
+                            </div>
+                        </div>`;
+                });
+
+                list.innerHTML = html;
+
+                const income = incomeSen / 100, expense = expenseSen / 100, net = (incomeSen - expenseSen) / 100;
+                document.getElementById('total-income').innerText = fmtRM(income);
+                document.getElementById('total-expenses').innerText = fmtRM(expense);
+                document.getElementById('net-profit').innerText = fmtRM(net);
+                document.getElementById('net-profit').classList.toggle('text-red-500', net < 0);
+                document.getElementById('net-profit').classList.toggle('text-blue-500', net >= 0);
+
+                riskLogs.innerHTML = riskAlerts.length > 0
+                    ? riskAlerts.slice(0, 3).map(a => `<p class="text-amber-500"><i class="fas fa-bolt text-[8px]"></i> ${a}</p>`).join('')
+                    : '<p class="text-emerald-500/50"><i class="fas fa-shield-halved"></i> Integrity Clean</p>';
+                document.getElementById('last-check').innerText = 'Verified ' + new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+
+                // Carta: baki terkumpul KRONOLOGI (lama -> baru), 10 titik terakhir
+                const chrono = [...rows].reverse();
+                let run = 0;
+                const points = chrono.map(tx => {
+                    run += tx.type === 'income' ? tx._sen : -tx._sen;
+                    return { label: tx._date.toLocaleDateString('ms-MY', { day: '2-digit', month: 'short' }), value: run / 100 };
+                }).slice(-10);
+                initChart(points.map(p => p.label), points.map(p => p.value));
+
+                // Broadcast ke shell (origin sama sahaja)
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'NET_PROFIT_UPDATE', value: net }, location.origin);
+                }
+            }, err => {
+                document.getElementById('syncStatus').innerText = 'Ralat Ledger';
+                console.error(err);
+            });
+        }
+
+        async function addTransaction() {
+            const descEl = document.getElementById('desc');
+            const amountEl = document.getElementById('amount');
+            const desc = descEl.value.trim();
+            const amountRaw = amountEl.value;
+            const category = document.getElementById('category').value;
+            const type = document.getElementById('type').value;
+            const user = getSysUser();
+            const amount = parseFloat(amountRaw);
+
+            if (!desc || amountRaw === '') return alert("Sila masukkan keterangan dan jumlah!");
+            if (!Number.isFinite(amount)) return alert("Jumlah tidak sah!");
+            if (amount < 0) {
+                await reportToGuardian("NEGATIVE_ATTEMPT", `Percubaan input nilai negatif: RM${amountRaw}`);
+                return alert("Ralat: Nilai negatif tidak dibenarkan!");
+            }
+            if (amount === 0) return alert("Jumlah mesti lebih daripada RM0.00!");
+
+            const btn = document.getElementById('saveBtn');
+            btn.disabled = true; btn.innerText = "AUTHENTICATING...";
+
+            try {
+                await window.fs.addDoc(window.fs.collection(window.db, "accounting"), {
+                    desc: desc.toUpperCase(),
+                    amount: Math.round(amount * 100) / 100,
+                    category, type,
+                    verifiedBy: user.name,
+                    createdAt: window.fs.serverTimestamp()
+                });
+                descEl.value = '';
+                amountEl.value = '';
+                descEl.focus();
+            } catch (e) { alert("Ralat Simpan: " + e.message); }
+            finally { btn.disabled = false; btn.innerText = "Commit Entry"; }
+        }
+
+        async function secureDelete(id) {
+            const tx = txCache[id];
+            if (!tx) return;
+            const user = getSysUser();
+            const alasan = prompt("FORENSIC AUDIT: Nyatakan sebab pemadaman rekod ini:");
+            if (alasan === null) {
+                await reportToGuardian("SUSPICIOUS_CANCEL", `Staf ${user.name} cuba padam [${tx.desc}] RM${tx.amount.toFixed(2)} tetapi batalkan bila diminta alasan.`, "AMARAN");
+                return alert("Pemadaman dibatalkan & direkodkan sebagai aktiviti mencurigakan.");
+            }
+            if (alasan.trim().length < 3) return alert("Alasan terlalu pendek. Pemadaman tidak dibuat.");
+
+            try {
+                await window.fs.deleteDoc(window.fs.doc(window.db, "accounting", id));
+                await reportToGuardian("DELETE_RECORD", `Rekod [${tx.desc}] RM${tx.amount.toFixed(2)} dipadam oleh ${user.name}. Alasan: ${alasan.trim()}`);
+            } catch (e) { alert("Ralat Padam: " + e.message); }
+        }
+
+        document.getElementById('amount').addEventListener('keydown', e => { if (e.key === 'Enter') addTransaction(); });
+    </script>
+</body>
+</html>
