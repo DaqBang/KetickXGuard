@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Billing | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../core.css">
+    <style>
+        .pdf-mode, .pdf-mode * { color: #0f172a !important; background: #fff !important; border-color: #e2e8f0 !important; }
+        .pdf-mode .pdf-hide { display: none !important; }
+        @media print { #document-area { border: none !important; } #document-area * { color: #000 !important; } }
+    </style>
+</head>
+<body class="p-4 lg:p-8 pb-16">
+
+    <div class="no-print mb-6">
+        <div class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-xl font-black uppercase tracking-widest text-sky-400 italic">KETICK <span class="text-white">BILLING</span></h1>
+                <p class="label mt-1">Invois • Sebut Harga • Resit</p>
+            </div>
+            <select id="doc-type" onchange="updateUIForType()" class="input-style w-auto text-[10px] font-black uppercase">
+                <option value="INVOICE">Invoice</option>
+                <option value="QUOTATION">Quotation</option>
+                <option value="RECEIPT">Receipt</option>
+            </select>
+        </div>
+        <div class="flex gap-2 p-1.5 glass rounded-2xl">
+            <button onclick="switchTab('creator')" id="tab-creator" class="flex-1 py-3 rounded-xl text-[10px] font-black tracking-widest text-slate-500">PENYEDIAAN</button>
+            <button onclick="switchTab('history')" id="tab-history" class="flex-1 py-3 rounded-xl text-[10px] font-black tracking-widest text-slate-500">REKOD ARKIB</button>
+        </div>
+    </div>
+
+    <section id="section-creator">
+        <div class="no-print flex gap-2 mb-4 justify-end">
+            <button onclick="resetForm()" class="btn btn-ghost"><i class="fas fa-file-circle-plus mr-1"></i> Baru</button>
+            <button onclick="window.print()" class="btn btn-ghost"><i class="fas fa-print"></i></button>
+            <button id="btnSave" onclick="saveAndPDF()" class="btn btn-blue"><i class="fas fa-save mr-1"></i> <span id="save-btn-text">Simpan & PDF</span></button>
+        </div>
+
+        <div id="document-area" class="glass p-6 lg:p-12 rounded-[2.5rem]">
+            <div class="flex justify-between items-start mb-8 gap-4">
+                <div class="min-w-0">
+                    <p id="bizName" class="text-2xl font-black text-sky-400 uppercase italic tracking-tighter">KETICK OS</p>
+                    <p id="bizInfo" class="text-[9px] text-slate-500 font-bold uppercase tracking-[0.2em] mt-1">Digital Business Solution</p>
+                </div>
+                <div class="text-right shrink-0">
+                    <h3 class="text-3xl font-black uppercase tracking-tighter italic" id="display-doc-title">Invoice</h3>
+                    <p class="text-[11px] text-slate-500 font-mono font-bold mt-1" id="doc-id">(auto)</p>
+                    <p id="doc-status" class="text-[9px] font-black uppercase mt-1"></p>
+                </div>
+            </div>
+
+            <hr class="border-white/5 mb-8">
+
+            <div class="grid grid-cols-2 gap-6 mb-10 text-sm">
+                <div class="space-y-3">
+                    <p class="text-[9px] font-black text-sky-400 uppercase tracking-[0.2em]">Kepada:</p>
+                    <input type="text" id="custName" list="contact-options" oninput="syncContactInfo()" placeholder="Pilih / taip nama" maxlength="60" class="w-full bg-transparent font-black outline-none border-b-2 border-dashed border-white/10 pb-2 text-sm uppercase italic focus:border-sky-500">
+                    <datalist id="contact-options"></datalist>
+                    <input type="text" id="custPhone" placeholder="No. Telefon" maxlength="15" class="w-full bg-transparent text-xs outline-none text-slate-400">
+                    <textarea id="custAddress" rows="2" placeholder="Alamat" maxlength="200" class="w-full bg-transparent text-xs outline-none text-slate-400 resize-none"></textarea>
+                </div>
+                <div class="space-y-3 text-right">
+                    <p class="text-[9px] font-black text-sky-400 uppercase tracking-[0.2em]">Tarikh:</p>
+                    <input type="date" id="doc-date" class="bg-transparent font-black outline-none text-sm text-right">
+                    <p id="due-label" class="text-[9px] font-black text-sky-400 uppercase tracking-[0.2em] pt-2">Tarikh Akhir:</p>
+                    <input type="date" id="due-date" class="bg-transparent font-bold outline-none text-xs text-right text-slate-400">
+                </div>
+            </div>
+
+            <table class="w-full mb-6">
+                <thead><tr class="text-[9px] font-black uppercase text-slate-500 tracking-widest border-b border-white/10">
+                    <th class="text-left pb-3">Perkara</th><th class="pb-3 w-16">Qty</th><th class="text-right pb-3 w-24">Harga</th><th class="text-right pb-3 w-24">Jumlah</th><th class="w-6 pdf-hide"></th>
+                </tr></thead>
+                <tbody id="item-list"></tbody>
+            </table>
+            <button onclick="addItem()" class="no-print pdf-hide text-[10px] font-black uppercase text-sky-400 mb-8"><i class="fas fa-plus mr-1"></i> Tambah Baris</button>
+
+            <div class="flex justify-between items-end gap-6 pt-6 border-t border-white/10">
+                <textarea id="doc-notes" rows="2" maxlength="300" placeholder="Nota / terma bayaran" class="flex-1 bg-transparent text-[10px] text-slate-400 outline-none resize-none"></textarea>
+                <div class="text-right shrink-0">
+                    <div class="flex justify-end gap-3 items-center text-[10px] font-bold text-slate-500 mb-2">
+                        Diskaun RM <input id="discount" type="number" min="0" step="0.01" value="0" oninput="calculateTotal()" class="w-20 bg-transparent text-right outline-none border-b border-white/10">
+                    </div>
+                    <p class="label">Jumlah Keseluruhan</p>
+                    <h2 class="text-4xl font-black text-emerald-500 italic">RM <span id="grand-total">0.00</span></h2>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="section-history" class="hidden">
+        <div class="relative mb-4">
+            <input id="hist-search" type="search" placeholder="Cari no. dokumen / pelanggan..." class="input-style pl-11" oninput="renderHistoryUI()">
+            <i class="fas fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-600 text-xs"></i>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="history-container"></div>
+    </section>
+
+    <script type="module">
+        import { db, fs, fmtRM, toSen, esc, dayKey, requireAccess, getSysUser, audit, toast, expose, nextDocNo } from '../core.js';
+        requireAccess('my-invoice');
+
+        const PREFIX = { INVOICE: 'INV', QUOTATION: 'QUO', RECEIPT: 'RCT' };
+        let contactsData = [], currentInvoices = [], activeEditId = null;
+
+        fs.onSnapshot(fs.doc(db, 'system_settings', 'hq_profile'), d => {
+            const h = d.exists() ? d.data() : {};
+            document.getElementById('bizName').innerText = h.nama_syarikat || 'KETICK OS';
+            document.getElementById('bizInfo').innerText = [h.no_ssm, h.alamat, h.telefon].filter(Boolean).join(' • ') || 'Digital Business Solution';
+        });
+        fs.onSnapshot(fs.collection(db, 'contacts'), snap => {
+            contactsData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            document.getElementById('contact-options').innerHTML = contactsData.map(c => `<option value="${esc(c.name)}">`).join('');
+        });
+        fs.onSnapshot(fs.query(fs.collection(db, 'invoices'), fs.orderBy('createdAt', 'desc')), snap => {
+            currentInvoices = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderHistoryUI();
+        });
+
+        function syncContactInfo() {
+            const name = document.getElementById('custName').value.trim().toUpperCase();
+            const c = contactsData.find(x => String(x.name).toUpperCase() === name);
+            if (c) {
+                document.getElementById('custPhone').value = c.phone || '';
+                document.getElementById('custAddress').value = c.address || '';
+            }
+        }
+
+        function updateUIForType() {
+            const t = document.getElementById('doc-type').value;
+            document.getElementById('display-doc-title').innerText = { INVOICE: 'Invoice', QUOTATION: 'Quotation', RECEIPT: 'Receipt' }[t];
+            document.getElementById('due-label').innerText = t === 'QUOTATION' ? 'Sah Sehingga:' : 'Tarikh Akhir:';
+            const showDue = t !== 'RECEIPT';
+            document.getElementById('due-label').style.display = showDue ? '' : 'none';
+            document.getElementById('due-date').style.display = showDue ? '' : 'none';
+        }
+
+        function addItem(desc = '', qty = 1, price = 0) {
+            const tr = document.createElement('tr');
+            tr.className = 'border-b border-white/5';
+            tr.innerHTML = `
+                <td class="py-4"><input type="text" placeholder="Nama servis/produk..." maxlength="80" class="desc-input bg-transparent text-sm font-bold w-full outline-none uppercase"></td>
+                <td class="py-4"><input type="number" min="0" step="1" class="qty bg-transparent text-sm font-black text-center w-full outline-none text-slate-400"></td>
+                <td class="py-4"><input type="number" min="0" step="0.01" class="price bg-transparent text-sm font-black text-right w-full outline-none text-slate-400"></td>
+                <td class="py-4 text-right text-sm font-black line-total">0.00</td>
+                <td class="py-4 text-right pdf-hide"><button class="no-print text-red-500/50 hover:text-red-500 text-xs"><i class="fas fa-times"></i></button></td>`;
+            // set .value terus — selamat dari HTML injection (bug lama: value="${desc}")
+            tr.querySelector('.desc-input').value = desc;
+            tr.querySelector('.qty').value = qty;
+            tr.querySelector('.price').value = price;
+            tr.querySelectorAll('.qty,.price').forEach(i => i.addEventListener('input', calculateTotal));
+            tr.querySelector('button').addEventListener('click', () => { tr.remove(); calculateTotal(); });
+            document.getElementById('item-list').appendChild(tr);
+            calculateTotal();
+        }
+
+        function readItems() {
+            return [...document.querySelectorAll('#item-list tr')].map(tr => ({
+                desc: tr.querySelector('.desc-input').value.trim().toUpperCase(),
+                qty: Math.max(0, parseFloat(tr.querySelector('.qty').value) || 0),
+                price: Math.max(0, Math.round((parseFloat(tr.querySelector('.price').value) || 0) * 100) / 100)
+            })).filter(i => i.desc);
+        }
+
+        function calculateTotal() {
+            let sen = 0;
+            document.querySelectorAll('#item-list tr').forEach(tr => {
+                const q = parseFloat(tr.querySelector('.qty').value) || 0;
+                const line = Math.round(q * toSen(tr.querySelector('.price').value));
+                tr.querySelector('.line-total').innerText = (line / 100).toFixed(2);
+                sen += line;
+            });
+            sen = Math.max(0, sen - toSen(document.getElementById('discount').value));
+            document.getElementById('grand-total').innerText = (sen / 100).toLocaleString('ms-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return sen / 100;
+        }
+
+        async function saveAndPDF() {
+            const items = readItems();
+            const customerName = document.getElementById('custName').value.trim().toUpperCase();
+            if (!customerName) return alert('Sila isi nama pelanggan.');
+            if (!items.length) return alert('Sila tambah sekurang-kurangnya satu item.');
+            const btn = document.getElementById('btnSave');
+            btn.disabled = true;
+            try {
+                const docType = document.getElementById('doc-type').value;
+                const data = {
+                    docType, customerName,
+                    customerPhone: document.getElementById('custPhone').value.trim(),
+                    customerAddress: document.getElementById('custAddress').value.trim(),
+                    date: document.getElementById('doc-date').value,
+                    dueDate: document.getElementById('due-date').value,
+                    items,
+                    discount: Math.round((parseFloat(document.getElementById('discount').value) || 0) * 100) / 100,
+                    totalAmount: calculateTotal(),
+                    notes: document.getElementById('doc-notes').value.trim(),
+                    updatedAt: fs.serverTimestamp()
+                };
+                if (activeEditId) {
+                    const old = currentInvoices.find(i => i.id === activeEditId);
+                    if (old?.docType !== docType) data.invoiceNo = await nextDocNo(PREFIX[docType]);
+                    await fs.updateDoc(fs.doc(db, 'invoices', activeEditId), data);
+                    if (old && old.totalAmount !== data.totalAmount) audit('INVOICE_EDIT', `${old.invoiceNo}: ${fmtRM(old.totalAmount)} → ${fmtRM(data.totalAmount)}`, 'AMARAN', 'BILLING');
+                } else {
+                    data.invoiceNo = await nextDocNo(PREFIX[docType]);
+                    data.status = docType === 'RECEIPT' ? 'PAID' : 'UNPAID';
+                    data.createdBy = getSysUser().name;
+                    data.createdAt = fs.serverTimestamp();
+                    const ref = await fs.addDoc(fs.collection(db, 'invoices'), data);
+                    activeEditId = ref.id;
+                    if (docType === 'RECEIPT') await postIncome(data);
+                }
+                const saved = currentInvoices.find(i => i.id === activeEditId) || data;
+                document.getElementById('doc-id').innerText = data.invoiceNo || saved.invoiceNo;
+                document.getElementById('save-btn-text').innerText = 'Kemas Kini & PDF';
+                await exportPDF(data.invoiceNo || saved.invoiceNo);
+                toast('Dokumen disimpan');
+            } catch (e) { alert('Ralat: ' + e.message); }
+            finally { btn.disabled = false; }
+        }
+
+        async function postIncome(inv) {
+            await fs.addDoc(fs.collection(db, 'accounting'), {
+                desc: `BAYARAN ${inv.invoiceNo} ${inv.customerName}`, amount: inv.totalAmount, category: 'JUALAN', type: 'income',
+                verifiedBy: getSysUser().name, ref: inv.invoiceNo, createdAt: fs.serverTimestamp()
+            });
+        }
+
+        async function exportPDF(name) {
+            const el = document.getElementById('document-area');
+            if (typeof html2pdf === 'undefined') return window.print();
+            el.classList.add('pdf-mode');
+            try {
+                await html2pdf().set({ margin: 10, filename: `${name}.pdf`, html2canvas: { scale: 2, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4' } }).from(el).save();
+            } finally { el.classList.remove('pdf-mode'); }
+        }
+
+        function renderHistoryUI() {
+            const q = document.getElementById('hist-search').value.trim().toLowerCase();
+            const list = currentInvoices.filter(i => !q || String(i.invoiceNo).toLowerCase().includes(q) || String(i.customerName).toLowerCase().includes(q));
+            const box = document.getElementById('history-container');
+            if (!list.length) { box.innerHTML = '<div class="col-span-full text-center py-20 label">Tiada Rekod</div>'; return; }
+            box.innerHTML = list.map(inv => {
+                const color = inv.docType === 'QUOTATION' ? 'text-amber-500' : inv.docType === 'RECEIPT' ? 'text-emerald-500' : 'text-sky-400';
+                const overdue = inv.docType === 'INVOICE' && inv.status !== 'PAID' && inv.dueDate && inv.dueDate < dayKey();
+                return `<div class="glass p-6 rounded-[2.5rem] flex flex-col gap-4">
+                    <div class="flex justify-between items-start gap-3">
+                        <div class="min-w-0">
+                            <span class="text-[7px] font-black px-2 py-1 rounded-md bg-white/5 uppercase tracking-widest">${esc(inv.docType)}</span>
+                            ${inv.docType === 'INVOICE' ? `<span class="text-[7px] font-black px-2 py-1 rounded-md uppercase ${inv.status === 'PAID' ? 'bg-emerald-500/10 text-emerald-500' : overdue ? 'bg-red-500/10 text-red-500' : 'bg-amber-500/10 text-amber-500'}">${inv.status === 'PAID' ? 'DIBAYAR' : overdue ? 'LEWAT' : 'BELUM BAYAR'}</span>` : ''}
+                            <h4 class="font-black text-sm uppercase italic mt-2 truncate">${esc(inv.customerName)}</h4>
+                            <p class="text-[9px] text-slate-500 font-mono font-bold">${esc(inv.invoiceNo)} • ${esc(inv.date)}</p>
+                        </div>
+                        <span class="text-lg font-black ${color} font-mono italic shrink-0">${fmtRM(inv.totalAmount)}</span>
+                    </div>
+                    <div class="flex gap-2 border-t border-white/5 pt-4">
+                        <button onclick="editInvoice('${inv.id}')" class="flex-1 bg-white/5 py-3 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-blue-600">Buka</button>
+                        ${inv.docType === 'QUOTATION' ? `<button onclick="convertToInvoice('${inv.id}')" class="bg-sky-500/10 text-sky-400 px-4 rounded-xl text-[9px] font-black uppercase">→ INV</button>` : ''}
+                        ${inv.docType === 'INVOICE' && inv.status !== 'PAID' ? `<button onclick="markPaid('${inv.id}')" class="bg-emerald-500/10 text-emerald-500 px-4 rounded-xl text-[9px] font-black uppercase">Bayar</button>` : ''}
+                        <button onclick="deleteInvoice('${inv.id}')" class="bg-red-500/10 text-red-500 px-4 rounded-xl" aria-label="Padam"><i class="fas fa-trash-alt text-xs"></i></button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function editInvoice(id) {
+            const inv = currentInvoices.find(i => i.id === id);
+            if (!inv) return;
+            activeEditId = id;
+            document.getElementById('doc-type').value = inv.docType || 'INVOICE';
+            updateUIForType();
+            document.getElementById('save-btn-text').innerText = 'Kemas Kini & PDF';
+            document.getElementById('doc-id').innerText = inv.invoiceNo;
+            document.getElementById('doc-status').innerText = inv.status === 'PAID' ? 'DIBAYAR' : '';
+            document.getElementById('custName').value = inv.customerName || '';
+            document.getElementById('custPhone').value = inv.customerPhone || '';
+            document.getElementById('custAddress').value = inv.customerAddress || '';
+            document.getElementById('doc-date').value = inv.date || dayKey();
+            document.getElementById('due-date').value = inv.dueDate || '';
+            document.getElementById('discount').value = inv.discount || 0;
+            document.getElementById('doc-notes').value = inv.notes || '';
+            document.getElementById('item-list').innerHTML = '';
+            (inv.items && inv.items.length ? inv.items : [{}]).forEach(i => addItem(i.desc || '', i.qty ?? 1, i.price ?? 0));
+            switchTab('creator');
+        }
+
+        async function convertToInvoice(id) {
+            const q = currentInvoices.find(i => i.id === id);
+            if (!q || !confirm(`Tukar ${q.invoiceNo} kepada Invoice baru?`)) return;
+            const { id: _x, ...rest } = q;
+            const invoiceNo = await nextDocNo('INV');
+            await fs.addDoc(fs.collection(db, 'invoices'), { ...rest, docType: 'INVOICE', invoiceNo, status: 'UNPAID', fromQuotation: q.invoiceNo, date: dayKey(), createdBy: getSysUser().name, createdAt: fs.serverTimestamp() });
+            toast(`${invoiceNo} dicipta`);
+        }
+
+        async function markPaid(id) {
+            const inv = currentInvoices.find(i => i.id === id);
+            if (!inv || inv.status === 'PAID' || !confirm(`Tanda ${inv.invoiceNo} (${fmtRM(inv.totalAmount)}) sebagai DIBAYAR?`)) return;
+            await fs.updateDoc(fs.doc(db, 'invoices', id), { status: 'PAID', paidAt: fs.serverTimestamp() });
+            await postIncome(inv);
+            toast('Bayaran direkodkan');
+        }
+
+        async function deleteInvoice(id) {
+            const inv = currentInvoices.find(i => i.id === id);
+            if (!inv || !confirm(`Padam ${inv.invoiceNo}?`)) return;
+            await fs.deleteDoc(fs.doc(db, 'invoices', id));
+            audit('DELETE_RECORD', `Dokumen ${inv.invoiceNo} (${inv.customerName}, ${fmtRM(inv.totalAmount)}) dipadam.`, inv.status === 'PAID' ? 'KRITIKAL' : 'AMARAN', 'BILLING');
+            if (activeEditId === id) resetForm();
+        }
+
+        function resetForm() {
+            activeEditId = null;
+            ['custName', 'custPhone', 'custAddress', 'due-date', 'doc-notes'].forEach(k => document.getElementById(k).value = '');
+            document.getElementById('discount').value = 0;
+            document.getElementById('doc-date').value = dayKey();
+            document.getElementById('item-list').innerHTML = '';
+            document.getElementById('doc-id').innerText = '(auto)';
+            document.getElementById('doc-status').innerText = '';
+            document.getElementById('save-btn-text').innerText = 'Simpan & PDF';
+            addItem();
+        }
+
+        function switchTab(tab) {
+            document.getElementById('section-creator').classList.toggle('hidden', tab !== 'creator');
+            document.getElementById('section-history').classList.toggle('hidden', tab !== 'history');
+            document.getElementById('tab-creator').classList.toggle('tab-active', tab === 'creator');
+            document.getElementById('tab-history').classList.toggle('tab-active', tab === 'history');
+        }
+
+        expose({ syncContactInfo, updateUIForType, addItem, calculateTotal, saveAndPDF, renderHistoryUI, editInvoice, convertToInvoice, markPaid, deleteInvoice, resetForm, switchTab });
+        resetForm(); updateUIForType(); switchTab('creator');
+    </script>
+</body>
+</html>

@@ -120,7 +120,8 @@
     </div>
 
     <script type="module">
-        import { getFirestore, doc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, serverTimestamp, esc } from '../ketick-db.js';
+        import { getFirestore, doc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, serverTimestamp, esc, requireAccess } from '../core.js';
+        requireAccess('accounting');
 
         window.db = getFirestore();
         window.fs = { doc, onSnapshot, collection, addDoc, deleteDoc, query, orderBy, serverTimestamp };
@@ -138,6 +139,10 @@
         const toSen = (n) => Math.round(parseFloat(n || 0) * 100);
 
         function getSysUser() {
+            try {
+                const ss = JSON.parse(sessionStorage.getItem('ketick_session') || 'null');
+                if (ss && ss.name) return ss;
+            } catch (e) {}
             try {
                 const u = window.parent && window.parent !== window && window.parent.getSystemUser && window.parent.getSystemUser();
                 if (u && u.name) return u;

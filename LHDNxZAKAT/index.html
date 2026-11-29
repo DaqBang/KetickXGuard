@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LHDN & ZAKAT | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../core.css">
+</head>
+<body class="p-4 lg:p-8 pb-24 no-scrollbar">
+
+    <div class="flex items-center justify-between mb-8">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 bg-teal-600/20 rounded-2xl flex items-center justify-center border border-teal-500/30"><i class="fas fa-scale-balanced text-teal-400"></i></div>
+            <div>
+                <h1 class="text-xl font-black uppercase tracking-tighter">LHDN <span class="text-teal-400">x ZAKAT</span></h1>
+                <p class="label">Digital Shoebox Compliance</p>
+            </div>
+        </div>
+        <button onclick="openUpload()" class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center active:scale-90 transition" aria-label="Tambah"><i class="fas fa-plus"></i></button>
+    </div>
+
+    <div class="flex gap-2 items-center mb-6">
+        <p class="label">Tahun</p>
+        <select id="year" class="input-style w-auto text-xs" onchange="render()"></select>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mb-6">
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Pendapatan (Ledger)</p><p id="y-income" class="text-sm font-black text-emerald-500 mt-2">RM 0.00</p></div>
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Perbelanjaan (Ledger)</p><p id="y-expense" class="text-sm font-black text-red-400 mt-2">RM 0.00</p></div>
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Untung Bersih</p><p id="y-profit" class="text-sm font-black mt-2">RM 0.00</p></div>
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Dokumen Shoebox</p><p id="y-docs" class="text-sm font-black text-blue-400 mt-2">0</p></div>
+    </div>
+
+    <div class="glass p-6 rounded-[2.5rem] mb-6">
+        <p class="text-[10px] font-black uppercase tracking-widest text-teal-400 mb-4"><i class="fas fa-hand-holding-heart mr-1"></i> Anggaran Zakat Perniagaan</p>
+        <div class="grid grid-cols-2 gap-3 mb-3">
+            <div><p class="label mb-2 ml-2">Aset Semasa (RM)</p><input id="z-assets" type="number" step="0.01" class="input-style" oninput="calcZakat()"></div>
+            <div><p class="label mb-2 ml-2">Liabiliti Semasa (RM)</p><input id="z-liab" type="number" step="0.01" class="input-style" value="0" oninput="calcZakat()"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-4">
+            <div><p class="label mb-2 ml-2">Nisab (RM)</p><input id="z-nisab" type="number" step="0.01" class="input-style" placeholder="Ikut negeri" oninput="calcZakat()"></div>
+            <div class="flex items-end"><button onclick="fillAssets()" class="btn btn-ghost w-full text-[9px]">Isi dari Bank + Stok</button></div>
+        </div>
+        <div class="flex justify-between items-center bg-teal-500/10 p-4 rounded-2xl">
+            <span class="text-[10px] font-black uppercase text-teal-400">Zakat (2.5%)</span>
+            <span id="z-result" class="text-lg font-black">RM 0.00</span>
+        </div>
+        <p id="z-note" class="text-[9px] text-slate-500 mt-3 leading-relaxed">Anggaran sahaja. Nilai nisab berubah ikut harga emas & negeri — sahkan dengan pusat zakat negeri anda sebelum membayar.</p>
+    </div>
+
+    <div class="glass p-6 rounded-[2.5rem] mb-6">
+        <p class="label mb-4">Ringkasan Ikut Kategori</p>
+        <div id="cat-summary" class="space-y-3"></div>
+    </div>
+
+    <p class="label mb-3 px-2">Peti Dokumen</p>
+    <div id="vault" class="space-y-3"></div>
+
+    <div id="uploadModal" class="modal">
+        <div class="glass w-full max-w-md rounded-[3rem] p-8 border border-white/10 space-y-3">
+            <p class="label mb-2">Simpan Dokumen</p>
+            <input id="doc-title" class="input-style uppercase" placeholder="Tajuk (cth Resit Sewa Jan)" maxlength="60">
+            <div class="grid grid-cols-2 gap-3">
+                <input id="doc-date" type="date" class="input-style text-xs">
+                <input id="doc-amount" type="number" min="0" step="0.01" class="input-style" placeholder="Jumlah RM">
+            </div>
+            <select id="doc-category" class="input-style">
+                <option>PERBELANJAAN PERNIAGAAN</option><option>BIL UTILITI</option><option>SEWA</option><option>GAJI & CARUMAN</option>
+                <option>BAYARAN ZAKAT</option><option>BAYARAN CUKAI</option><option>INVOIS JUALAN</option><option>LAIN-LAIN</option>
+            </select>
+            <input type="file" id="doc-file" accept="image/*" capture="environment" class="hidden" onchange="previewDoc(this)">
+            <div onclick="document.getElementById('doc-file').click()" class="cursor-pointer bg-slate-900 border-2 border-dashed border-white/5 rounded-2xl h-32 flex items-center justify-center overflow-hidden">
+                <img id="doc-preview" class="hidden w-full h-full object-cover" alt="">
+                <div id="doc-ph" class="text-center"><i class="fas fa-camera text-xl text-slate-700 mb-1"></i><p class="text-[8px] font-black text-slate-600 uppercase">Snap / pilih gambar</p></div>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button onclick="closeUpload()" class="btn btn-ghost flex-1">Batal</button>
+                <button onclick="saveDocument()" id="saveBtn" class="btn btn-blue flex-1">Simpan Ke Shoebox</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="viewModal" class="modal" onclick="this.classList.remove('active')"><img id="viewImg" class="max-w-full max-h-[85vh] rounded-2xl" alt=""></div>
+
+    <script type="module">
+        import { db, fs, fmtRM, toSen, tsDate, dayKey, esc, requireAccess, getSysUser, audit, toast, compressImage, expose } from '../core.js';
+        requireAccess('LHDNxZAKAT');
+
+        let vault = [], acc = [], inventory = [], bankAcc = [], bankTx = [], fileData = '';
+        const yearSel = document.getElementById('year');
+        const thisYear = new Date().getFullYear();
+        yearSel.innerHTML = [0, 1, 2, 3, 4].map(i => `<option>${thisYear - i}</option>`).join('');
+
+        fs.onSnapshot(fs.collection(db, 'shoebox_vault'), s => { vault = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.date).localeCompare(String(a.date))); render(); });
+        fs.onSnapshot(fs.collection(db, 'accounting'), s => { acc = s.docs.map(d => d.data()); render(); });
+        fs.onSnapshot(fs.collection(db, 'inventory'), s => { inventory = s.docs.map(d => d.data()); });
+        fs.onSnapshot(fs.collection(db, 'bank_accounts'), s => { bankAcc = s.docs.map(d => ({ id: d.id, ...d.data() })); });
+        fs.onSnapshot(fs.collection(db, 'bank_tx'), s => { bankTx = s.docs.map(d => d.data()); });
+
+        function render() {
+            const y = yearSel.value;
+            const inYear = acc.filter(t => { const d = tsDate(t.createdAt || t.timestamp); return d && String(d.getFullYear()) === y; });
+            const inc = inYear.filter(t => t.type === 'income').reduce((a, t) => a + toSen(t.amount), 0);
+            const exp = inYear.filter(t => t.type !== 'income').reduce((a, t) => a + toSen(t.amount), 0);
+            document.getElementById('y-income').innerText = fmtRM(inc / 100);
+            document.getElementById('y-expense').innerText = fmtRM(exp / 100);
+            const p = document.getElementById('y-profit');
+            p.innerText = fmtRM((inc - exp) / 100);
+            p.className = `text-sm font-black mt-2 ${inc - exp < 0 ? 'text-red-500' : 'text-white'}`;
+
+            const docs = vault.filter(v => String(v.date || '').startsWith(y));
+            document.getElementById('y-docs').innerText = docs.length;
+
+            const cats = {};
+            docs.forEach(d => cats[d.category] = (cats[d.category] || 0) + toSen(d.amount));
+            document.getElementById('cat-summary').innerHTML = Object.keys(cats).length ? Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v]) =>
+                `<div class="flex justify-between text-[10px] font-black uppercase"><span class="text-slate-400">${esc(c)}</span><span>${fmtRM(v / 100)}</span></div>`).join('')
+                : `<p class="text-center label py-2">Tiada dokumen tahun ${y}</p>`;
+
+            document.getElementById('vault').innerHTML = docs.length ? docs.map(d => `
+                <div class="glass p-4 rounded-[1.5rem] flex items-center gap-3">
+                    <div onclick="viewDoc('${d.id}')" class="w-12 h-12 shrink-0 rounded-xl bg-white/5 overflow-hidden flex items-center justify-center ${d.fileData ? 'cursor-pointer' : ''}">
+                        ${d.fileData ? `<img src="${esc(d.fileData)}" class="w-full h-full object-cover" alt="">` : '<i class="fas fa-file text-slate-600"></i>'}
+                    </div>
+                    <div class="flex-1 min-w-0"><p class="text-[11px] font-black uppercase truncate">${esc(d.title)}</p>
+                    <p class="text-[8px] text-slate-500 font-bold uppercase tracking-widest">${esc(d.category)} • ${esc(d.date)}</p></div>
+                    <p class="text-xs font-black shrink-0">${fmtRM(d.amount)}</p>
+                    <button onclick="deleteDoc('${d.id}')" class="text-slate-700 hover:text-red-500 text-xs shrink-0" aria-label="Padam"><i class="fas fa-trash"></i></button>
+                </div>`).join('') : `<p class="text-center label py-10">Peti kosong</p>`;
+        }
+
+        function calcZakat() {
+            const assets = parseFloat(document.getElementById('z-assets').value) || 0;
+            const liab = parseFloat(document.getElementById('z-liab').value) || 0;
+            const nisab = parseFloat(document.getElementById('z-nisab').value) || 0;
+            const base = assets - liab;
+            const out = document.getElementById('z-result');
+            if (!nisab) { out.innerText = '— isi nisab'; return; }
+            out.innerText = base >= nisab ? fmtRM(Math.round(base * 0.025 * 100) / 100) : 'Bawah nisab';
+        }
+
+        function fillAssets() {
+            let bankSen = bankAcc.reduce((s, a) => s + toSen(a.opening), 0);
+            bankTx.forEach(t => { if (t.type === 'DEPOSIT') bankSen += toSen(t.amount); if (t.type === 'WITHDRAW') bankSen -= toSen(t.amount); });
+            const stockSen = inventory.reduce((s, p) => s + toSen(p.cost || p.price) * Number(p.stock || 0), 0);
+            document.getElementById('z-assets').value = ((bankSen + stockSen) / 100).toFixed(2);
+            calcZakat();
+            toast('Aset = baki bank + nilai stok');
+        }
+
+        function openUpload() {
+            ['doc-title', 'doc-amount'].forEach(k => document.getElementById(k).value = '');
+            document.getElementById('doc-date').value = dayKey();
+            fileData = '';
+            document.getElementById('doc-preview').classList.add('hidden');
+            document.getElementById('doc-ph').classList.remove('hidden');
+            document.getElementById('uploadModal').classList.add('active');
+        }
+        function closeUpload() { document.getElementById('uploadModal').classList.remove('active'); }
+
+        async function previewDoc(input) {
+            const f = input.files[0];
+            if (!f) return;
+            try {
+                fileData = await compressImage(f, 1000, 0.7);
+                const img = document.getElementById('doc-preview');
+                img.src = fileData; img.classList.remove('hidden');
+                document.getElementById('doc-ph').classList.add('hidden');
+            } catch (e) { alert(e.message); }
+        }
+
+        async function saveDocument() {
+            const data = {
+                title: document.getElementById('doc-title').value.trim().toUpperCase(),
+                date: document.getElementById('doc-date').value,
+                category: document.getElementById('doc-category').value,
+                amount: Math.round((parseFloat(document.getElementById('doc-amount').value) || 0) * 100) / 100,
+                fileData,
+                createdBy: getSysUser().name,
+                createdAt: fs.serverTimestamp()
+            };
+            if (!data.title || !data.date) return alert('Sila isi tajuk dan tarikh.');
+            const btn = document.getElementById('saveBtn');
+            btn.disabled = true; btn.innerText = 'MENYIMPAN...';
+            try {
+                await fs.addDoc(fs.collection(db, 'shoebox_vault'), data);
+                yearSel.value = data.date.slice(0, 4);
+                closeUpload();
+                toast('Dokumen didigitalkan');
+            } catch (e) { alert('Ralat: ' + e.message); }
+            finally { btn.disabled = false; btn.innerText = 'Simpan Ke Shoebox'; }
+        }
+
+        function viewDoc(id) {
+            const d = vault.find(v => v.id === id);
+            if (!d?.fileData) return;
+            document.getElementById('viewImg').src = d.fileData;
+            document.getElementById('viewModal').classList.add('active');
+        }
+
+        async function deleteDoc(id) {
+            const d = vault.find(v => v.id === id);
+            if (!d || !confirm(`Padam ${d.title}? LHDN mewajibkan simpanan rekod 7 tahun.`)) return;
+            await fs.deleteDoc(fs.doc(db, 'shoebox_vault', id));
+            audit('DELETE_RECORD', `Dokumen shoebox ${d.title} (${fmtRM(d.amount)}) dipadam.`, 'AMARAN', 'LHDN');
+        }
+
+        expose({ render, calcZakat, fillAssets, openUpload, closeUpload, previewDoc, saveDocument, viewDoc, deleteDoc });
+    </script>
+</body>
+</html>

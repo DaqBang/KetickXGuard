@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HR Module | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="stylesheet" href="../core.css">
+</head>
+<body class="p-4 lg:p-8 pb-24 no-scrollbar">
+
+    <div class="flex items-center gap-4 mb-8">
+        <div class="w-12 h-12 bg-pink-600/20 rounded-2xl flex items-center justify-center border border-pink-500/30"><i class="fas fa-user-group text-pink-400"></i></div>
+        <div>
+            <h1 class="text-xl font-black uppercase tracking-tighter">HR <span class="text-pink-400">Management</span></h1>
+            <p class="label">Staf • Kehadiran • Payroll • Cuti</p>
+        </div>
+    </div>
+
+    <div class="flex gap-2 mb-8 overflow-x-auto no-scrollbar">
+        <button onclick="switchTab('staff')" id="tab-staff" class="tab-btn btn btn-ghost min-w-max">Staf & Payroll</button>
+        <button onclick="switchTab('attendance')" id="tab-attendance" class="tab-btn btn btn-ghost min-w-max">E-Attendance</button>
+        <button onclick="switchTab('leave')" id="tab-leave" class="tab-btn btn btn-ghost min-w-max">Cuti</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mb-8">
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Kos Gaji (Bulanan)</p><h4 id="dash-total-burn" class="text-lg font-black mt-1">RM 0.00</h4><p class="text-[8px] text-pink-400 font-bold mt-1">Staf aktif</p></div>
+        <div class="glass p-5 rounded-[2rem] text-right"><p class="label">Kehadiran Hari Ini</p><h4 id="dash-attendance" class="text-lg font-black mt-1">0 / 0</h4><p class="text-[8px] text-orange-500 font-bold mt-1">Staf hadir</p></div>
+    </div>
+
+    <!-- STAF -->
+    <section id="staff-section" class="space-y-6">
+        <div class="glass p-6 rounded-[2.5rem]">
+            <p id="form-title" class="label mb-4">Daftar Staf Baru</p>
+            <input type="hidden" id="emp-id">
+            <div class="space-y-3">
+                <input id="emp-name" class="input-style uppercase" placeholder="Nama Penuh (ikut IC)" maxlength="60">
+                <div class="grid grid-cols-2 gap-3">
+                    <input id="emp-ic" class="input-style" inputmode="numeric" placeholder="No. IC (12 digit)" maxlength="14">
+                    <select id="emp-gender" class="input-style"><option value="">Jantina</option><option>LELAKI</option><option>PEREMPUAN</option></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <input id="emp-position" class="input-style uppercase" placeholder="Jawatan" maxlength="40">
+                    <input id="emp-phone" class="input-style" inputmode="tel" placeholder="No. Telefon" maxlength="15">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <input id="emp-salary" type="number" min="0" step="0.01" class="input-style" placeholder="Gaji Pokok (RM)">
+                    <input id="emp-allowance" type="number" min="0" step="0.01" class="input-style" placeholder="Elaun (RM)">
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <input id="emp-kwsp" class="input-style text-xs" placeholder="No. KWSP">
+                    <input id="emp-perkeso" class="input-style text-xs" placeholder="No. PERKESO">
+                    <input id="emp-socso-amt" type="number" min="0" step="0.01" class="input-style text-xs" placeholder="PERKESO RM">
+                </div>
+                <select id="emp-status" class="input-style"><option value="AKTIF">AKTIF</option><option value="TIDAK AKTIF">TIDAK AKTIF</option></select>
+                <div class="flex gap-3">
+                    <button onclick="saveStaff()" id="saveBtn" class="btn btn-blue flex-1">Daftar & Aktifkan</button>
+                    <button onclick="resetForm()" id="cancelBtn" class="hidden btn btn-ghost"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+        </div>
+        <div>
+            <div class="flex justify-between items-center mb-4 px-2">
+                <p class="label">Senarai Staf</p>
+                <span id="emp-count" class="text-[9px] font-black px-3 py-1 rounded-full bg-pink-500/10 text-pink-400">0 STAF</span>
+            </div>
+            <div id="staff-list" class="space-y-3"></div>
+        </div>
+    </section>
+
+    <!-- KEHADIRAN -->
+    <section id="attendance-section" class="hidden space-y-4">
+        <div class="flex justify-between items-center px-2">
+            <div><p class="label">Log Kehadiran</p><p id="att-date-label" class="text-[9px] text-blue-500 font-bold uppercase mt-1">-</p></div>
+            <input id="att-date" type="date" class="input-style w-auto text-xs" onchange="renderAttendance()">
+        </div>
+        <div id="attendance-list" class="space-y-3"></div>
+    </section>
+
+    <!-- CUTI -->
+    <section id="leave-section" class="hidden space-y-6">
+        <div class="glass p-6 rounded-[2.5rem] space-y-3">
+            <p class="label">Rekod Permohonan Cuti</p>
+            <select id="lv-staff" class="input-style"></select>
+            <div class="grid grid-cols-2 gap-3">
+                <input id="lv-from" type="date" class="input-style text-xs">
+                <input id="lv-to" type="date" class="input-style text-xs">
+            </div>
+            <select id="lv-type" class="input-style"><option>TAHUNAN</option><option>SAKIT</option><option>KECEMASAN</option><option>TANPA GAJI</option></select>
+            <input id="lv-note" class="input-style" placeholder="Catatan" maxlength="100">
+            <button onclick="addLeave()" class="btn btn-blue w-full">Simpan Permohonan</button>
+        </div>
+        <div id="leave-list" class="space-y-3"></div>
+    </section>
+
+    <!-- Payroll modal -->
+    <div id="payroll-modal" class="modal" onclick="if(event.target===this) closePayroll()">
+        <div class="glass w-full max-w-md rounded-[2.5rem] p-8 border border-white/10"><div id="payroll-content"></div></div>
+    </div>
+
+    <script type="module">
+        import { db, fs, fmtRM, toSen, tsDate, dayKey, esc, requireAccess, getSysUser, audit, toast, expose } from '../core.js';
+        const me = requireAccess('HR');
+
+        const KWSP_RATE = 0.11; // caruman pekerja — sahkan dengan kadar rasmi semasa
+        let staff = [], attendance = [], leaves = [];
+
+        document.getElementById('att-date').value = dayKey();
+
+        fs.onSnapshot(fs.collection(db, 'hr_employees'), s => {
+            staff = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+            renderStaff(); renderAttendance(); renderLeaveSelect(); renderLeaves();
+        });
+        fs.onSnapshot(fs.collection(db, 'hr_attendance'), s => {
+            attendance = s.docs.map(d => ({ id: d.id, ...d.data(), _d: tsDate(d.data().timestamp) || new Date(0) })).sort((a, b) => b._d - a._d);
+            renderAttendance();
+        });
+        fs.onSnapshot(fs.collection(db, 'hr_leave'), s => {
+            leaves = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.from).localeCompare(String(a.from)));
+            renderLeaves();
+        });
+
+        function switchTab(t) {
+            ['staff', 'attendance', 'leave'].forEach(x => {
+                document.getElementById(`${x}-section`).classList.toggle('hidden', x !== t);
+                document.getElementById(`tab-${x}`).classList.toggle('tab-active', x === t);
+            });
+        }
+
+        const normIC = (v) => String(v || '').replace(/\D/g, '');
+        const payOf = (s) => {
+            const basic = Number(s.gaji_pokok || 0), allow = Number(s.elaun || 0);
+            const gross = basic + allow;
+            const kwsp = Math.round(gross * KWSP_RATE * 100) / 100;
+            const socso = Number(s.perkeso_amt || 0);
+            return { basic, allow, gross, kwsp, socso, net: Math.round((gross - kwsp - socso) * 100) / 100 };
+        };
+
+        function renderStaff() {
+            const active = staff.filter(s => s.status !== 'TIDAK AKTIF');
+            document.getElementById('emp-count').innerText = `${active.length} STAF AKTIF`;
+            document.getElementById('dash-total-burn').innerText = fmtRM(active.reduce((a, s) => a + toSen(payOf(s).gross), 0) / 100);
+            document.getElementById('staff-list').innerHTML = staff.length ? staff.map(s => `
+                <div class="glass p-5 rounded-[2rem] flex justify-between items-center ${s.status === 'TIDAK AKTIF' ? 'opacity-40' : ''}">
+                    <div class="flex items-center gap-4 min-w-0">
+                        <div class="w-10 h-10 shrink-0 bg-pink-600/10 rounded-xl flex items-center justify-center text-pink-400 font-black text-xs uppercase">${esc(String(s.nama || '?').charAt(0))}</div>
+                        <div class="min-w-0"><p class="text-xs font-black uppercase truncate">${esc(s.nama)}</p>
+                        <p class="text-[9px] text-slate-500 font-bold uppercase tracking-widest">${esc(s.jawatan || '-')} • ${fmtRM(s.gaji_pokok)}</p></div>
+                    </div>
+                    <div class="flex gap-2 shrink-0">
+                        <button onclick="viewPayroll('${s.id}')" class="w-10 h-10 glass rounded-xl text-emerald-500" aria-label="Payroll"><i class="fas fa-file-invoice-dollar"></i></button>
+                        <button onclick="editStaff('${s.id}')" class="w-10 h-10 glass rounded-xl text-blue-500" aria-label="Edit"><i class="fas fa-pen"></i></button>
+                    </div>
+                </div>`).join('') : `<p class="text-center label py-10">Tiada staf berdaftar</p>`;
+        }
+
+        async function saveStaff() {
+            const id = document.getElementById('emp-id').value;
+            const ic = normIC(document.getElementById('emp-ic').value);
+            const data = {
+                nama: document.getElementById('emp-name').value.trim().toUpperCase(),
+                ic,
+                jantina: document.getElementById('emp-gender').value,
+                jawatan: document.getElementById('emp-position').value.trim().toUpperCase(),
+                telefon: document.getElementById('emp-phone').value.trim(),
+                gaji_pokok: Math.round((parseFloat(document.getElementById('emp-salary').value) || 0) * 100) / 100,
+                elaun: Math.round((parseFloat(document.getElementById('emp-allowance').value) || 0) * 100) / 100,
+                no_kwsp: document.getElementById('emp-kwsp').value.trim(),
+                no_perkeso: document.getElementById('emp-perkeso').value.trim(),
+                perkeso_amt: Math.round((parseFloat(document.getElementById('emp-socso-amt').value) || 0) * 100) / 100,
+                status: document.getElementById('emp-status').value,
+                updatedAt: fs.serverTimestamp()
+            };
+            if (!data.nama) return alert('Nama wajib diisi.');
+            if (ic.length !== 12) return alert('IC mesti 12 digit.');
+            if (staff.some(s => normIC(s.ic) === ic && s.id !== id)) return alert('IC ini sudah didaftarkan.');
+
+            const btn = document.getElementById('saveBtn');
+            btn.disabled = true;
+            try {
+                if (id) {
+                    const old = staff.find(s => s.id === id);
+                    await fs.updateDoc(fs.doc(db, 'hr_employees', id), data);
+                    if (old && Number(old.gaji_pokok) !== data.gaji_pokok) audit('SALARY_CHANGE', `Gaji ${data.nama}: ${fmtRM(old.gaji_pokok)} → ${fmtRM(data.gaji_pokok)}`, 'AMARAN', 'HR');
+                } else {
+                    data.createdAt = fs.serverTimestamp();
+                    await fs.addDoc(fs.collection(db, 'hr_employees'), data);
+                }
+                resetForm();
+                toast('Profil staf disimpan');
+            } catch (e) { alert('Ralat: ' + e.message); }
+            finally { btn.disabled = false; }
+        }
+
+        function editStaff(id) {
+            const s = staff.find(x => x.id === id);
+            if (!s) return;
+            const set = (k, v) => document.getElementById(k).value = v ?? '';
+            set('emp-id', id); set('emp-name', s.nama); set('emp-ic', s.ic); set('emp-gender', s.jantina);
+            set('emp-position', s.jawatan); set('emp-phone', s.telefon); set('emp-salary', s.gaji_pokok); set('emp-allowance', s.elaun);
+            set('emp-kwsp', s.no_kwsp); set('emp-perkeso', s.no_perkeso); set('emp-socso-amt', s.perkeso_amt); set('emp-status', s.status || 'AKTIF');
+            document.getElementById('form-title').innerText = `Edit: ${s.nama}`;
+            document.getElementById('saveBtn').innerText = 'Kemas Kini';
+            document.getElementById('cancelBtn').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetForm() {
+            ['emp-id', 'emp-name', 'emp-ic', 'emp-gender', 'emp-position', 'emp-phone', 'emp-salary', 'emp-allowance', 'emp-kwsp', 'emp-perkeso', 'emp-socso-amt'].forEach(k => document.getElementById(k).value = '');
+            document.getElementById('emp-status').value = 'AKTIF';
+            document.getElementById('form-title').innerText = 'Daftar Staf Baru';
+            document.getElementById('saveBtn').innerText = 'Daftar & Aktifkan';
+            document.getElementById('cancelBtn').classList.add('hidden');
+        }
+
+        function renderAttendance() {
+            const day = document.getElementById('att-date').value || dayKey();
+            const label = new Date(day + 'T00:00').toLocaleDateString('ms-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            document.getElementById('att-date-label').innerText = label;
+            const rows = attendance.filter(a => dayKey(a._d) === day);
+            const present = new Set(attendance.filter(a => dayKey(a._d) === dayKey() && a.type === 'IN').map(a => a.staff_id));
+            document.getElementById('dash-attendance').innerText = `${present.size} / ${staff.filter(s => s.status !== 'TIDAK AKTIF').length}`;
+            document.getElementById('attendance-list').innerHTML = rows.length ? rows.map(a => {
+                const loc = a.location ? `${a.location.latitude},${a.location.longitude}` : '';
+                const isIn = a.type === 'IN';
+                return `<div class="glass p-4 rounded-[1.5rem] flex justify-between items-center">
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center ${isIn ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500'}"><i class="fas fa-fingerprint"></i></div>
+                        <div><p class="text-xs font-black uppercase">${esc(a.nama)}</p><p class="text-[8px] text-slate-500 font-bold uppercase tracking-widest">PUNCH ${esc(a.type)} @ ${a._d.toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' })}${a.accuracy ? ` • ±${a.accuracy}m` : ''}</p></div>
+                    </div>
+                    ${loc ? `<a href="https://www.google.com/maps?q=${encodeURIComponent(loc)}" target="_blank" rel="noopener" class="text-[9px] glass px-3 py-2 rounded-xl font-black text-slate-400">MAP</a>` : ''}
+                </div>`;
+            }).join('') : `<p class="text-center label py-10">Tiada rekod kehadiran</p>`;
+        }
+
+        function viewPayroll(id) {
+            const s = staff.find(x => x.id === id);
+            if (!s) return;
+            const p = payOf(s);
+            const ym = dayKey().slice(0, 7);
+            const posted = (s.payroll_posted || []).includes(ym);
+            const row = (k, v, cls = '') => `<div class="flex justify-between border-b border-white/5 pb-2"><span class="text-xs text-slate-400">${k}</span><span class="text-xs font-bold font-mono ${cls}">${v}</span></div>`;
+            document.getElementById('payroll-content').innerHTML = `
+                <div class="text-center mb-6"><h2 class="text-xl font-black uppercase tracking-tighter text-pink-400">Penyata <span class="text-white">Gaji</span></h2>
+                <p class="label mt-2">${esc(s.nama)} • ${new Date().toLocaleString('ms-MY', { month: 'long', year: 'numeric' }).toUpperCase()}</p></div>
+                <div class="space-y-3 mb-6">
+                    ${row('Gaji Pokok', fmtRM(p.basic))}
+                    ${row('Elaun', fmtRM(p.allow))}
+                    ${row(`KWSP (${KWSP_RATE * 100}%)`, '- ' + fmtRM(p.kwsp), 'text-red-500')}
+                    ${row('PERKESO', '- ' + fmtRM(p.socso), 'text-red-500')}
+                    <div class="flex justify-between bg-pink-600/10 p-4 rounded-2xl"><span class="text-xs font-black uppercase text-pink-400">Gaji Bersih</span><span class="text-sm font-black">${fmtRM(p.net)}</span></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="downloadPDF('${id}')" class="btn btn-ghost"><i class="fas fa-file-pdf mr-1"></i> PDF</button>
+                    <button onclick="postPayroll('${id}')" ${posted || !['owner', 'admin'].includes(me.role) ? 'disabled' : ''} class="btn btn-green">${posted ? 'Sudah Dibayar' : 'Bayar & Rekod'}</button>
+                </div>
+                <button onclick="closePayroll()" class="btn btn-ghost w-full mt-3">Tutup</button>`;
+            document.getElementById('payroll-modal').classList.add('active');
+        }
+        function closePayroll() { document.getElementById('payroll-modal').classList.remove('active'); }
+
+        async function postPayroll(id) {
+            const s = staff.find(x => x.id === id);
+            const ym = dayKey().slice(0, 7);
+            if (!s || (s.payroll_posted || []).includes(ym)) return;
+            const p = payOf(s);
+            if (!p.gross) return alert('Gaji belum diset.');
+            if (!confirm(`Rekod gaji ${s.nama} ${fmtRM(p.gross)} (kasar) untuk ${ym} sebagai perbelanjaan?`)) return;
+            await fs.addDoc(fs.collection(db, 'accounting'), {
+                desc: `GAJI ${s.nama} ${ym}`, amount: p.gross, category: 'GAJI', type: 'expense',
+                verifiedBy: getSysUser().name, createdAt: fs.serverTimestamp()
+            });
+            await fs.updateDoc(fs.doc(db, 'hr_employees', id), { payroll_posted: fs.arrayUnion(ym) });
+            audit('PAYROLL_POSTED', `Gaji ${s.nama} ${ym}: kasar ${fmtRM(p.gross)}, bersih ${fmtRM(p.net)}.`, 'INFO', 'HR');
+            closePayroll();
+            toast('Gaji direkodkan');
+        }
+
+        function downloadPDF(id) {
+            const s = staff.find(x => x.id === id);
+            if (!s) return;
+            if (!window.jspdf) return alert('Modul PDF belum dimuatkan. Semak internet.');
+            const p = payOf(s);
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+            const month = new Date().toLocaleString('ms-MY', { month: 'long', year: 'numeric' }).toUpperCase();
+            const rm = (n) => 'RM ' + n.toFixed(2);
+            let y = 20;
+            pdf.setFont('helvetica', 'bold'); pdf.setFontSize(20); pdf.text('KETICK OS', 20, y);
+            pdf.setFontSize(12); pdf.text(month, 190, y, { align: 'right' });
+            pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.text('PENYATA GAJI BULANAN', 20, y + 6);
+            pdf.setLineWidth(1); pdf.line(20, y + 10, 190, y + 10);
+            y += 22; pdf.setFontSize(10);
+            [['NAMA', s.nama], ['NO. IC', s.ic], ['JAWATAN', s.jawatan || '-'], ['NO. KWSP', s.no_kwsp || '-'], ['NO. PERKESO', s.no_perkeso || '-']]
+                .forEach(([k, v]) => { pdf.setFont('helvetica', 'normal'); pdf.text(k, 20, y); pdf.setFont('helvetica', 'bold'); pdf.text(String(v || '-'), 70, y); y += 7; });
+            y += 5; pdf.setLineWidth(0.3); pdf.line(20, y, 190, y); y += 8;
+            const r = (k, v, b) => { pdf.setFont('helvetica', b ? 'bold' : 'normal'); pdf.text(k, 20, y); pdf.text(v, 190, y, { align: 'right' }); y += 7; };
+            r('Gaji Pokok', rm(p.basic)); r('Elaun', rm(p.allow)); r('Gaji Kasar', rm(p.gross), true);
+            y += 3; r(`KWSP Pekerja (${KWSP_RATE * 100}%)`, '- ' + rm(p.kwsp)); r('PERKESO Pekerja', '- ' + rm(p.socso));
+            pdf.line(20, y, 190, y); y += 9; pdf.setFontSize(14); r('GAJI BERSIH', rm(p.net), true);
+            pdf.setFontSize(7); pdf.setFont('helvetica', 'normal');
+            pdf.text(`Dijana ${new Date().toLocaleString('ms-MY')} oleh ${getSysUser().name}. Dokumen janaan komputer.`, 20, 285);
+            pdf.save(`PAYSLIP_${String(s.nama).replace(/\s+/g, '_')}_${dayKey().slice(0, 7)}.pdf`);
+        }
+
+        function renderLeaveSelect() {
+            document.getElementById('lv-staff').innerHTML = staff.filter(s => s.status !== 'TIDAK AKTIF').map(s => `<option value="${s.id}">${esc(s.nama)}</option>`).join('') || '<option value="">Tiada staf</option>';
+        }
+
+        async function addLeave() {
+            const sid = document.getElementById('lv-staff').value;
+            const s = staff.find(x => x.id === sid);
+            const from = document.getElementById('lv-from').value, to = document.getElementById('lv-to').value;
+            if (!s || !from || !to) return alert('Lengkapkan staf & tarikh.');
+            if (to < from) return alert('Tarikh tamat sebelum tarikh mula.');
+            const days = Math.round((new Date(to) - new Date(from)) / 86400000) + 1;
+            await fs.addDoc(fs.collection(db, 'hr_leave'), {
+                staff_id: sid, nama: s.nama, from, to, days,
+                type: document.getElementById('lv-type').value,
+                note: document.getElementById('lv-note').value.trim(),
+                status: 'MENUNGGU', createdBy: getSysUser().name, createdAt: fs.serverTimestamp()
+            });
+            document.getElementById('lv-note').value = '';
+            toast('Permohonan disimpan');
+        }
+
+        async function setLeave(id, status) {
+            await fs.updateDoc(fs.doc(db, 'hr_leave', id), { status, decidedBy: getSysUser().name, decidedAt: fs.serverTimestamp() });
+        }
+
+        function renderLeaves() {
+            const canDecide = ['owner', 'admin'].includes(me.role);
+            document.getElementById('leave-list').innerHTML = leaves.length ? leaves.map(l => `
+                <div class="glass p-4 rounded-[1.5rem] flex justify-between items-center gap-3">
+                    <div class="min-w-0"><p class="text-xs font-black uppercase truncate">${esc(l.nama)}</p>
+                    <p class="text-[8px] text-slate-500 font-bold uppercase tracking-widest">${esc(l.type)} • ${esc(l.from)} → ${esc(l.to)} (${l.days} hari)</p>
+                    ${l.note ? `<p class="text-[9px] text-slate-400 mt-1">${esc(l.note)}</p>` : ''}</div>
+                    ${l.status === 'MENUNGGU' && canDecide ? `<div class="flex gap-2 shrink-0">
+                        <button onclick="setLeave('${l.id}','LULUS')" class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500"><i class="fas fa-check"></i></button>
+                        <button onclick="setLeave('${l.id}','DITOLAK')" class="w-9 h-9 rounded-xl bg-red-500/10 text-red-500"><i class="fas fa-times"></i></button></div>`
+                    : `<span class="text-[8px] font-black uppercase px-2 py-1 rounded-md shrink-0 ${l.status === 'LULUS' ? 'bg-emerald-500/10 text-emerald-500' : l.status === 'DITOLAK' ? 'bg-red-500/10 text-red-500' : 'bg-amber-500/10 text-amber-500'}">${esc(l.status)}</span>`}
+                </div>`).join('') : `<p class="text-center label py-10">Tiada rekod cuti</p>`;
+        }
+
+        expose({ switchTab, saveStaff, editStaff, resetForm, renderAttendance, viewPayroll, closePayroll, postPayroll, downloadPDF, addLeave, setLeave });
+        switchTab('staff');
+    </script>
+</body>
+</html>

@@ -95,20 +95,44 @@
                             <div class="module-card"><i class="fas fa-cash-register text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Terminal POS</span></div>
                         </label>
                         <label class="block">
+                            <input type="checkbox" value="sales" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-receipt text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Rekod Jualan</span></div>
+                        </label>
+                        <label class="block">
                             <input type="checkbox" value="stock" class="module-checkbox hidden">
                             <div class="module-card"><i class="fas fa-boxes-stacked text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Inventory</span></div>
+                        </label>
+                        <label class="block">
+                            <input type="checkbox" value="my-invoice" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-file-invoice text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Billing</span></div>
+                        </label>
+                        <label class="block">
+                            <input type="checkbox" value="contact" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-address-book text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">CRM</span></div>
+                        </label>
+                        <label class="block">
+                            <input type="checkbox" value="accounting" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-calculator text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Accounting</span></div>
+                        </label>
+                        <label class="block">
+                            <input type="checkbox" value="bank" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-building-columns text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Bank & Wallet</span></div>
+                        </label>
+                        <label class="block">
+                            <input type="checkbox" value="report" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-chart-line text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Analytics</span></div>
                         </label>
                         <label class="block">
                             <input type="checkbox" value="HR" class="module-checkbox hidden">
                             <div class="module-card"><i class="fas fa-user-group text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">HR Management</span></div>
                         </label>
                         <label class="block">
-                            <input type="checkbox" value="GUARDIAN" class="module-checkbox hidden">
-                            <div class="module-card"><i class="fas fa-user-secret text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Guardian</span></div>
+                            <input type="checkbox" value="LHDNxZAKAT" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-scale-balanced text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">LHDN & Zakat</span></div>
                         </label>
                         <label class="block">
-                            <input type="checkbox" value="accounting" class="module-checkbox hidden">
-                            <div class="module-card"><i class="fas fa-calculator text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Accounting</span></div>
+                            <input type="checkbox" value="GUARDIAN" class="module-checkbox hidden">
+                            <div class="module-card"><i class="fas fa-user-secret text-slate-600"></i><span class="text-[9px] font-black uppercase text-slate-500 tracking-tighter">Guardian</span></div>
                         </label>
                         <label class="block">
                             <input type="checkbox" value="setting" class="module-checkbox hidden">
@@ -130,7 +154,8 @@
     </div>
 
     <script type="module">
-        import { getFirestore, doc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs, query, serverTimestamp, esc } from './ketick-db.js';
+        import { getFirestore, doc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs, query, serverTimestamp, esc, requireAccess } from './core.js';
+        requireAccess('setting');
 
         window.db = getFirestore();
         window.fs = { doc, onSnapshot, collection, addDoc, updateDoc, deleteDoc, getDocs, query, serverTimestamp };
@@ -148,6 +173,10 @@
         document.getElementById('previewAvatar').src = DEFAULT_AVATAR();
 
         function getSysUser() {
+            try {
+                const ss = JSON.parse(sessionStorage.getItem('ketick_session') || 'null');
+                if (ss && ss.name) return ss;
+            } catch (e) {}
             try {
                 const u = window.parent && window.parent !== window && window.parent.getSystemUser && window.parent.getSystemUser();
                 if (u && u.name) return u;
@@ -167,7 +196,7 @@
             document.querySelectorAll('.module-checkbox').forEach(cb => {
                 if (role === 'owner') cb.checked = true;
                 else if (role === 'admin') cb.checked = cb.value !== 'setting';
-                else cb.checked = ['pos', 'stock'].includes(cb.value);
+                else cb.checked = ['pos', 'sales', 'stock'].includes(cb.value);
             });
         }
 

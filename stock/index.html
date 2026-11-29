@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Inventory Intelligence | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../core.css">
+    <style>
+        .badge-low { background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.2); }
+        .badge-ok { background: rgba(16,185,129,0.1); color: #10b981; border: 1px solid rgba(16,185,129,0.2); }
+    </style>
+</head>
+<body class="p-4 lg:p-8 pb-24 no-scrollbar">
+
+    <div class="flex justify-between items-center mb-8">
+        <div>
+            <h1 class="text-2xl font-black italic tracking-tighter uppercase">Inventory <span class="text-amber-500">Intel</span></h1>
+            <p class="label mt-1">Kawalan Stok & Restock</p>
+        </div>
+        <button onclick="openAddModal()" class="btn btn-blue"><i class="fas fa-plus mr-1"></i> Item</button>
+    </div>
+
+    <div class="grid grid-cols-3 gap-3 mb-6">
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Jumlah SKU</p><p id="totalSku" class="text-xl font-black mt-1">0</p></div>
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Stok Rendah</p><p id="lowStock" class="text-xl font-black text-red-500 mt-1">0</p></div>
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Nilai Stok</p><p id="stockValue" class="text-sm font-black text-emerald-500 mt-2">RM 0.00</p></div>
+    </div>
+
+    <div class="flex gap-2 mb-6">
+        <div class="relative flex-1">
+            <input id="searchInput" type="search" placeholder="Cari nama / SKU / kategori..." class="input-style pl-11" oninput="render()">
+            <i class="fas fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-600 text-xs"></i>
+        </div>
+        <button id="lowFilterBtn" onclick="toggleLow()" class="btn btn-ghost"><i class="fas fa-filter"></i></button>
+    </div>
+
+    <div id="inventoryList" class="space-y-3"></div>
+
+    <!-- Modal item -->
+    <div id="productModal" class="modal">
+        <div class="glass w-full max-w-lg rounded-[3rem] p-8 border border-white/10">
+            <h3 id="modalTitle" class="text-xl font-black uppercase italic tracking-tighter mb-6">Item <span class="text-amber-500">Baru</span></h3>
+            <form id="productForm" class="space-y-4" onsubmit="saveItem(event)">
+                <input type="hidden" id="editId">
+                <label class="block cursor-pointer">
+                    <div id="imagePreview" class="w-28 h-28 mx-auto rounded-[2rem] bg-white/5 border border-dashed border-white/10 flex items-center justify-center overflow-hidden"><i class="fas fa-camera text-slate-700 text-3xl"></i></div>
+                    <input type="file" id="productImage" accept="image/*" class="hidden" onchange="previewFile()">
+                </label>
+                <input id="itemName" class="input-style uppercase" placeholder="Nama Produk" required maxlength="60">
+                <div class="flex gap-2">
+                    <select id="itemCategory" class="input-style"></select>
+                    <button type="button" onclick="addNewCategory()" class="btn btn-ghost"><i class="fas fa-plus"></i></button>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div><p class="label mb-2 ml-2">Harga Jual</p><input id="itemPrice" type="number" step="0.01" min="0" class="input-style" required></div>
+                    <div><p class="label mb-2 ml-2">Harga Min</p><input id="itemMinPrice" type="number" step="0.01" min="0" class="input-style" placeholder="0"></div>
+                    <div><p class="label mb-2 ml-2">Kos</p><input id="itemCost" type="number" step="0.01" min="0" class="input-style" placeholder="0"></div>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div><p class="label mb-2 ml-2">Stok</p><input id="itemStock" type="number" step="1" min="0" class="input-style" required></div>
+                    <div><p class="label mb-2 ml-2">Amaran</p><input id="itemMinStock" type="number" step="1" min="0" class="input-style" value="5"></div>
+                    <div><p class="label mb-2 ml-2">SKU</p><input id="itemSku" class="input-style uppercase" maxlength="20"></div>
+                </div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="toggleModal(false)" class="btn btn-ghost flex-1">Batal</button>
+                    <button type="submit" id="submitBtn" class="btn btn-blue flex-1">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal restock -->
+    <div id="restockModal" class="modal">
+        <div class="glass w-full max-w-sm rounded-[3rem] p-8 border border-white/10">
+            <h3 class="text-lg font-black uppercase italic mb-1">Restock</h3>
+            <p id="restockName" class="label mb-6">-</p>
+            <input type="hidden" id="restockId">
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div><p class="label mb-2 ml-2">Kuantiti</p><input id="restockQty" type="number" min="1" step="1" class="input-style"></div>
+                <div><p class="label mb-2 ml-2">Kos / Unit</p><input id="restockCost" type="number" min="0" step="0.01" class="input-style"></div>
+            </div>
+            <label class="flex items-center gap-2 label mb-6"><input id="restockToAcc" type="checkbox" checked class="accent-blue-500"> Rekod sebagai perbelanjaan</label>
+            <div class="flex gap-3">
+                <button onclick="closeRestock()" class="btn btn-ghost flex-1">Batal</button>
+                <button onclick="doRestock()" class="btn btn-green flex-1">Tambah Stok</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, fs, fmtRM, toSen, esc, requireAccess, getSysUser, audit, toast, compressImage, placeholderImg, expose } from '../core.js';
+        requireAccess('stock');
+
+        const DEFAULT_CATS = ['KASUT', 'AKSESORI', 'DIGITAL', 'SERVIS'];
+        let items = [], categories = [...DEFAULT_CATS], base64Image = '', lowOnly = false;
+
+        fs.onSnapshot(fs.collection(db, 'inventory'), snap => {
+            items = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+            categories = [...new Set([...DEFAULT_CATS, ...items.map(i => (i.category || '').toUpperCase()).filter(Boolean)])].sort();
+            renderDropdown();
+            render();
+        });
+
+        const isLow = (p) => Number(p.stock || 0) <= Number(p.min_stock ?? 5);
+
+        function render() {
+            const q = document.getElementById('searchInput').value.trim().toLowerCase();
+            const list = items.filter(p => (!lowOnly || isLow(p)) &&
+                (!q || [p.name, p.sku, p.category].some(v => String(v || '').toLowerCase().includes(q))));
+
+            document.getElementById('totalSku').innerText = items.length;
+            document.getElementById('lowStock').innerText = items.filter(isLow).length;
+            const valSen = items.reduce((a, p) => a + toSen(p.cost || p.price) * Number(p.stock || 0), 0);
+            document.getElementById('stockValue').innerText = fmtRM(valSen / 100);
+
+            const box = document.getElementById('inventoryList');
+            if (!list.length) { box.innerHTML = `<p class="text-center label py-20">${items.length ? 'Tiada padanan' : 'Tiada item. Tekan + Item.'}</p>`; return; }
+            box.innerHTML = list.map(p => `
+                <div class="glass p-4 rounded-[2rem] flex items-center gap-4 fade-up">
+                    <img src="${esc(p.image || placeholderImg(p.name))}" alt="" class="w-14 h-14 rounded-2xl object-cover shrink-0">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-black uppercase truncate">${esc(p.name)}</p>
+                        <p class="text-[8px] font-bold text-slate-500 uppercase tracking-widest">${esc(p.sku || 'N/A')} • ${esc(p.category || '-')}</p>
+                        <p class="text-[10px] font-black text-emerald-500 mt-1">${fmtRM(p.price)}${p.min_price ? ` <span class="text-slate-600">min ${fmtRM(p.min_price)}</span>` : ''}</p>
+                    </div>
+                    <div class="px-3 py-2 rounded-xl text-center ${isLow(p) ? 'badge-low' : 'badge-ok'}"><p class="text-xs font-black">${Number(p.stock || 0)}</p><p class="text-[6px] font-black uppercase">unit</p></div>
+                    <div class="flex flex-col gap-2">
+                        <button onclick="openRestock('${p.id}')" class="text-emerald-500 text-xs" aria-label="Restock"><i class="fas fa-truck-ramp-box"></i></button>
+                        <button onclick="editItem('${p.id}')" class="text-blue-500 text-xs" aria-label="Edit"><i class="fas fa-pen"></i></button>
+                        <button onclick="deleteItem('${p.id}')" class="text-slate-700 hover:text-red-500 text-xs" aria-label="Padam"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>`).join('');
+        }
+
+        function toggleLow() {
+            lowOnly = !lowOnly;
+            document.getElementById('lowFilterBtn').classList.toggle('tab-active', lowOnly);
+            render();
+        }
+
+        function renderDropdown(selected) {
+            const sel = document.getElementById('itemCategory');
+            const cur = selected || sel.value;
+            sel.innerHTML = categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+            if (cur && categories.includes(cur)) sel.value = cur;
+        }
+
+        function toggleModal(show) { document.getElementById('productModal').classList.toggle('active', show); }
+
+        function openAddModal() {
+            document.getElementById('productForm').reset();
+            document.getElementById('editId').value = '';
+            document.getElementById('itemMinStock').value = 5;
+            document.getElementById('modalTitle').innerHTML = 'Item <span class="text-amber-500">Baru</span>';
+            document.getElementById('imagePreview').innerHTML = `<i class="fas fa-camera text-slate-700 text-3xl"></i>`;
+            base64Image = '';
+            toggleModal(true);
+        }
+
+        async function previewFile() {
+            const f = document.getElementById('productImage').files[0];
+            if (!f) return;
+            try {
+                base64Image = await compressImage(f, 300, 0.7);
+                document.getElementById('imagePreview').innerHTML = `<img src="${base64Image}" class="w-full h-full object-cover">`;
+            } catch (e) { alert(e.message); }
+        }
+
+        function editItem(id) {
+            const p = items.find(i => i.id === id);
+            if (!p) return;
+            document.getElementById('modalTitle').innerHTML = 'Edit <span class="text-amber-500">Item</span>';
+            document.getElementById('editId').value = id;
+            document.getElementById('itemName').value = p.name || '';
+            document.getElementById('itemPrice').value = p.price ?? '';
+            document.getElementById('itemMinPrice').value = p.min_price ?? '';
+            document.getElementById('itemCost').value = p.cost ?? '';
+            document.getElementById('itemStock').value = p.stock ?? 0;
+            document.getElementById('itemMinStock').value = p.min_stock ?? 5;
+            document.getElementById('itemSku').value = p.sku === 'N/A' ? '' : (p.sku || '');
+            renderDropdown((p.category || '').toUpperCase());
+            base64Image = p.image || '';
+            document.getElementById('imagePreview').innerHTML = p.image ? `<img src="${esc(p.image)}" class="w-full h-full object-cover">` : `<i class="fas fa-camera text-slate-700 text-3xl"></i>`;
+            toggleModal(true);
+        }
+
+        async function saveItem(e) {
+            e.preventDefault();
+            const id = document.getElementById('editId').value;
+            const num = (elId) => { const v = parseFloat(document.getElementById(elId).value); return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0; };
+            const data = {
+                name: document.getElementById('itemName').value.trim().toUpperCase(),
+                category: document.getElementById('itemCategory').value,
+                price: num('itemPrice'),
+                min_price: num('itemMinPrice'),
+                cost: num('itemCost'),
+                stock: Math.max(0, Math.floor(num('itemStock'))),
+                min_stock: Math.max(0, Math.floor(num('itemMinStock'))),
+                sku: document.getElementById('itemSku').value.trim().toUpperCase() || 'N/A',
+                image: base64Image,
+                lastUpdated: fs.serverTimestamp()
+            };
+            if (!data.name) return alert('Nama wajib diisi.');
+            if (data.min_price > data.price) return alert('Harga minimum tidak boleh melebihi harga jual.');
+            if (data.sku !== 'N/A' && items.some(i => i.sku === data.sku && i.id !== id)) return alert('SKU sudah digunakan.');
+
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            try {
+                if (id) {
+                    const old = items.find(i => i.id === id);
+                    await fs.updateDoc(fs.doc(db, 'inventory', id), data);
+                    if (old && Number(old.stock) !== data.stock) {
+                        audit('STOCK_ADJUST', `${data.name}: stok ${old.stock} → ${data.stock} (edit manual).`, 'AMARAN', 'STOCK');
+                    }
+                } else {
+                    data.createdAt = fs.serverTimestamp();
+                    data.createdBy = getSysUser().name;
+                    await fs.addDoc(fs.collection(db, 'inventory'), data);
+                }
+                toggleModal(false);
+                toast('Item disimpan');
+            } catch (err) { alert('Ralat: ' + err.message); }
+            finally { btn.disabled = false; }
+        }
+
+        async function deleteItem(id) {
+            const p = items.find(i => i.id === id);
+            if (!p || !confirm(`Padam ${p.name} secara kekal?`)) return;
+            await fs.deleteDoc(fs.doc(db, 'inventory', id));
+            audit('DELETE_RECORD', `Item inventori ${p.name} (stok ${p.stock}) dipadam.`, 'AMARAN', 'STOCK');
+        }
+
+        function addNewCategory() {
+            const name = (prompt('Nama kategori baru:') || '').trim().toUpperCase();
+            if (!name) return;
+            if (!categories.includes(name)) categories.push(name);
+            categories.sort();
+            renderDropdown(name);
+        }
+
+        function openRestock(id) {
+            const p = items.find(i => i.id === id);
+            if (!p) return;
+            document.getElementById('restockId').value = id;
+            document.getElementById('restockName').innerText = `${p.name} • stok ${p.stock}`;
+            document.getElementById('restockQty').value = '';
+            document.getElementById('restockCost').value = p.cost || '';
+            document.getElementById('restockModal').classList.add('active');
+        }
+        function closeRestock() { document.getElementById('restockModal').classList.remove('active'); }
+
+        async function doRestock() {
+            const id = document.getElementById('restockId').value;
+            const p = items.find(i => i.id === id);
+            const qty = parseInt(document.getElementById('restockQty').value, 10);
+            const cost = parseFloat(document.getElementById('restockCost').value) || 0;
+            if (!p || !(qty > 0)) return alert('Kuantiti tidak sah.');
+            try {
+                await fs.updateDoc(fs.doc(db, 'inventory', id), { stock: fs.increment(qty), cost: cost || p.cost || 0, lastUpdated: fs.serverTimestamp() });
+                const total = Math.round(qty * cost * 100) / 100;
+                if (document.getElementById('restockToAcc').checked && total > 0) {
+                    await fs.addDoc(fs.collection(db, 'accounting'), {
+                        desc: `RESTOCK: ${p.name} x${qty}`, amount: total, category: 'STOK', type: 'expense',
+                        verifiedBy: getSysUser().name, createdAt: fs.serverTimestamp()
+                    });
+                }
+                closeRestock();
+                toast(`+${qty} ${p.name}`);
+            } catch (e) { alert('Ralat: ' + e.message); }
+        }
+
+        expose({ render, toggleLow, toggleModal, openAddModal, previewFile, editItem, saveItem, deleteItem, addNewCategory, openRestock, closeRestock, doRestock });
+    </script>
+</body>
+</html>

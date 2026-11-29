@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Analytics | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../core.css">
+    <style>.bar-fill { transition: height 1s cubic-bezier(0.34, 1.56, 0.64, 1); }</style>
+</head>
+<body class="p-4 lg:p-10 pb-24 no-scrollbar">
+
+    <div class="mb-8">
+        <h1 class="text-2xl font-black tracking-tighter uppercase italic">Ketick <span class="text-cyan-400">Analytics</span></h1>
+        <p class="label mt-1">Business Intelligence Engine</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mb-6">
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Hasil Bulan Ini</p><p id="k-month" class="text-lg font-black text-emerald-500 mt-1">RM 0.00</p><p id="k-month-vs" class="text-[8px] font-bold uppercase text-slate-500 mt-1">-</p></div>
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Anggaran Untung Kasar</p><p id="k-gross" class="text-lg font-black text-blue-400 mt-1">RM 0.00</p><p id="k-margin" class="text-[8px] font-bold uppercase text-slate-500 mt-1">-</p></div>
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Unit Terjual (Bulan)</p><p id="k-units" class="text-lg font-black mt-1">0</p></div>
+        <div class="glass p-5 rounded-[2rem]"><p class="label">Nilai Purata Bakul</p><p id="k-aov" class="text-lg font-black mt-1">RM 0.00</p></div>
+    </div>
+
+    <div class="glass p-6 rounded-[2.5rem] mb-6">
+        <p class="label mb-6">Jualan 7 Hari</p>
+        <div id="weekly-bars" class="flex items-end justify-between gap-2 h-44"></div>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-6">
+        <div class="glass p-6 rounded-[2.5rem]">
+            <p class="label mb-6">Produk Terlaris (Bulan Ini)</p>
+            <div id="top-products-list" class="space-y-4"></div>
+        </div>
+        <div class="glass p-6 rounded-[2.5rem]">
+            <p class="label mb-6">Kaedah Bayaran</p>
+            <div id="method-list" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, fs, fmtRM, toSen, tsDate, dayKey, esc, requireAccess } from '../core.js';
+        requireAccess('report');
+
+        let sales = [], costMap = {};
+        fs.onSnapshot(fs.collection(db, 'sales'), s => { sales = s.docs.map(d => d.data()).filter(x => !x.voided); render(); });
+        fs.onSnapshot(fs.collection(db, 'inventory'), s => { costMap = Object.fromEntries(s.docs.map(d => [d.id, Number(d.data().cost || 0)])); render(); });
+
+        const total = (s) => toSen(s.totalPrice ?? s.grandTotal);
+
+        function render() {
+            const now = new Date();
+            const ym = (d) => `${d.getFullYear()}-${d.getMonth()}`;
+            const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            const withDate = sales.map(s => ({ ...s, _d: tsDate(s.timestamp) || new Date(0) }));
+            const month = withDate.filter(s => ym(s._d) === ym(now));
+            const prevMonth = withDate.filter(s => ym(s._d) === ym(prev));
+
+            const mSen = month.reduce((a, s) => a + total(s), 0);
+            const pSen = prevMonth.reduce((a, s) => a + total(s), 0);
+            document.getElementById('k-month').innerText = fmtRM(mSen / 100);
+            document.getElementById('k-month-vs').innerText = pSen ? `${mSen >= pSen ? '▲' : '▼'} ${Math.abs(Math.round((mSen - pSen) / pSen * 100))}% vs bulan lepas` : 'Tiada data bulan lepas';
+
+            let costSen = 0, units = 0;
+            const productMap = {};
+            month.forEach(s => (s.items || []).forEach(i => {
+                const q = Number(i.qty || 1);
+                units += q;
+                costSen += toSen(costMap[i.id] || 0) * q;
+                productMap[i.name] = (productMap[i.name] || 0) + q;
+            }));
+            const gross = mSen - costSen;
+            document.getElementById('k-gross').innerText = fmtRM(gross / 100);
+            document.getElementById('k-margin').innerText = mSen ? `Margin ${Math.round(gross / mSen * 100)}% (kos dari Inventori)` : '-';
+            document.getElementById('k-units').innerText = units;
+            document.getElementById('k-aov').innerText = fmtRM(month.length ? mSen / 100 / month.length : 0);
+
+            // 7 hari
+            const days = [...Array(7)].map((_, i) => { const d = new Date(now); d.setDate(d.getDate() - (6 - i)); return d; });
+            const vals = days.map(d => withDate.filter(s => dayKey(s._d) === dayKey(d)).reduce((a, s) => a + total(s), 0) / 100);
+            const max = Math.max(...vals, 1);
+            document.getElementById('weekly-bars').innerHTML = vals.map((v, i) => {
+                const isToday = i === 6, h = Math.max(4, v / max * 100);
+                return `<div class="flex-1 flex flex-col items-center h-full justify-end">
+                    <p class="text-[7px] font-black mb-1 ${isToday ? 'text-blue-400' : 'text-slate-600'}">${v ? Math.round(v) : ''}</p>
+                    <div class="w-full ${isToday ? 'bg-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.5)]' : 'bg-white/10'} rounded-t-xl bar-fill" style="height:${h}%"></div>
+                    <span class="text-[7px] mt-2 uppercase font-black ${isToday ? 'text-blue-400' : 'text-slate-600'}">${days[i].toLocaleDateString('ms-MY', { weekday: 'short' })}</span>
+                </div>`;
+            }).join('');
+
+            const top = Object.entries(productMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+            document.getElementById('top-products-list').innerHTML = top.length ? top.map(([name, q], i) => `
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-8 h-8 shrink-0 rounded-xl ${i === 0 ? 'bg-blue-500/20 text-blue-500' : 'bg-white/5 text-slate-500'} flex items-center justify-center font-black text-xs">${i + 1}</span>
+                        <p class="text-[11px] font-black uppercase truncate">${esc(name)}</p>
+                    </div>
+                    <span class="text-xs font-black text-emerald-500 italic shrink-0">${q} UNIT</span>
+                </div>`).join('') : `<p class="text-center label py-4">Tiada data</p>`;
+
+            const methods = {};
+            month.forEach(s => { const m = s.method || 'Tunai'; methods[m] = (methods[m] || 0) + total(s); });
+            document.getElementById('method-list').innerHTML = Object.keys(methods).length ? Object.entries(methods).sort((a, b) => b[1] - a[1]).map(([m, v]) => `
+                <div>
+                    <div class="flex justify-between text-[10px] font-black uppercase mb-2"><span>${esc(m)}</span><span class="text-slate-400">${fmtRM(v / 100)}</span></div>
+                    <div class="h-2 bg-white/5 rounded-full overflow-hidden"><div class="h-full bg-cyan-500 rounded-full" style="width:${Math.round(v / mSen * 100)}%"></div></div>
+                </div>`).join('') : `<p class="text-center label py-4">Tiada data</p>`;
+        }
+    </script>
+</body>
+</html>

@@ -1,18 +1,9 @@
 /**
  * KETICK OS — Local Data Engine (localStorage)
  * --------------------------------------------------------------
- * Pengganti sementara Firebase. Tiada API key, tiada network.
- * API meniru Firestore modular v10, jadi modul sedia ada cukup
- * tukar baris import:
- *
- *   // LAMA
- *   import { initializeApp } from ".../firebase-app.js";
- *   import { getFirestore, collection, ... } from ".../firebase-firestore.js";
- *   import firebaseConfig from '../firebase-config.js';
- *
- *   // BARU
- *   import { initializeApp, getFirestore, collection, ... } from '../ketick-db.js';
- *   const app = initializeApp();  const db = getFirestore(app);
+ * Tiada API key, tiada network. Semua data dalam localStorage peranti.
+ * API serasi gaya Firestore modular (collection, doc, addDoc, onSnapshot, ...)
+ * supaya boleh ditukar ke backend sebenar kemudian tanpa tulis semula modul.
  *
  * Data disimpan per koleksi di key `ketick:<koleksi>`.
  * Semua iframe/tab pada origin sama berkongsi data & live sync

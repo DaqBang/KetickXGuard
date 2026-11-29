@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CRM Intel | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../core.css">
+</head>
+<body class="p-4 pb-28 no-scrollbar">
+
+    <div class="flex justify-between items-center mb-8 px-2">
+        <div>
+            <h1 class="text-2xl font-black uppercase tracking-tighter italic">CRM <span class="text-indigo-400">INTEL</span></h1>
+            <p id="stats-info" class="label mt-1">Menganalisis kenalan...</p>
+        </div>
+        <button onclick="openAddModal()" class="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center active:scale-90 transition" aria-label="Tambah"><i class="fas fa-plus"></i></button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mb-6">
+        <div class="glass p-4 rounded-[1.5rem]"><p class="text-[8px] font-black text-blue-400 uppercase mb-1">Pelanggan</p><h3 id="count-pelanggan" class="text-xl font-black">0</h3></div>
+        <div class="glass p-4 rounded-[1.5rem]"><p class="text-[8px] font-black text-purple-400 uppercase mb-1">Pembekal</p><h3 id="count-pembekal" class="text-xl font-black">0</h3></div>
+    </div>
+
+    <div class="flex gap-2 mb-4 p-1.5 glass rounded-2xl">
+        <button onclick="filterContacts('SEMUA')" data-f="SEMUA" class="filter-btn flex-1 py-3 rounded-xl text-[10px] font-black tracking-widest text-slate-500">SEMUA</button>
+        <button onclick="filterContacts('Pelanggan')" data-f="Pelanggan" class="filter-btn flex-1 py-3 rounded-xl text-[10px] font-black tracking-widest text-slate-500 uppercase">Pelanggan</button>
+        <button onclick="filterContacts('Pembekal')" data-f="Pembekal" class="filter-btn flex-1 py-3 rounded-xl text-[10px] font-black tracking-widest text-slate-500 uppercase">Pembekal</button>
+    </div>
+    <div class="relative mb-6">
+        <input id="searchInput" type="search" placeholder="Cari nama / telefon..." class="input-style pl-11" oninput="applyFilter()">
+        <i class="fas fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-600 text-xs"></i>
+    </div>
+
+    <div id="contact-list" class="space-y-4"></div>
+
+    <div id="contactModal" class="modal">
+        <div class="glass w-full max-w-md rounded-[3rem] p-8 border border-white/10">
+            <h3 id="modalTitle" class="text-lg font-black uppercase italic mb-6">Kenalan Baru</h3>
+            <input type="hidden" id="editId">
+            <div class="space-y-3">
+                <input id="cName" class="input-style uppercase" placeholder="Nama / Syarikat" maxlength="60">
+                <input id="cPhone" class="input-style" inputmode="tel" placeholder="No. Telefon (cth 0123456789)" maxlength="15">
+                <input id="cEmail" class="input-style" type="email" placeholder="Emel (pilihan)" maxlength="60">
+                <textarea id="cAddress" class="input-style" rows="2" placeholder="Alamat" maxlength="200"></textarea>
+                <select id="cType" class="input-style"><option value="Pelanggan">Pelanggan</option><option value="Pembekal">Pembekal</option></select>
+            </div>
+            <div class="flex gap-3 mt-6">
+                <button onclick="toggleModal(false)" class="btn btn-ghost flex-1">Batal</button>
+                <button onclick="saveContact()" id="saveBtn" class="btn btn-blue flex-1">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="quickTextModal" class="modal" onclick="if(event.target===this) toggleQuickModal(false)">
+        <div class="glass w-full max-w-md rounded-[3rem] p-8 border border-white/10">
+            <p class="label mb-4">Pilih Templat WhatsApp</p>
+            <div id="template-options" class="space-y-3"></div>
+            <button onclick="toggleQuickModal(false)" class="btn btn-ghost w-full mt-4">Tutup</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, fs, esc, requireAccess, getSysUser, audit, toast, expose } from '../core.js';
+        requireAccess('contact');
+
+        const msgTemplates = [
+            { title: 'Salam & Follow Up', text: 'Assalamualaikum [NAMA], terima kasih kerana berurusan dengan kami. Ada apa-apa yang boleh kami bantu?' },
+            { title: 'Peringatan Bayaran', text: 'Salam [NAMA], ini peringatan mesra untuk invois yang tertunggak. Mohon jelaskan bayaran apabila berkesempatan. Terima kasih.' },
+            { title: 'Promosi Baru', text: 'Hai [NAMA]! Kami ada promosi istimewa minggu ini. Balas mesej ini untuk maklumat lanjut.' },
+            { title: 'Pesanan Stok (Pembekal)', text: 'Salam [NAMA], kami ingin membuat pesanan stok baru. Boleh hantar sebut harga terkini?' }
+        ];
+        let allContacts = [], currentFilter = 'SEMUA';
+
+        fs.onSnapshot(fs.collection(db, 'contacts'), snap => {
+            allContacts = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+            document.getElementById('count-pelanggan').innerText = allContacts.filter(c => c.type === 'Pelanggan').length;
+            document.getElementById('count-pembekal').innerText = allContacts.filter(c => c.type === 'Pembekal').length;
+            document.getElementById('stats-info').innerText = `${allContacts.length} kenalan berdaftar`;
+            applyFilter();
+        });
+
+        // MY: 012-345 6789 -> 60123456789
+        function formatPhoneNumber(p) {
+            let d = String(p || '').replace(/\D/g, '');
+            if (d.startsWith('0')) d = '6' + d;
+            else if (!d.startsWith('60') && d.length <= 10) d = '60' + d;
+            return d;
+        }
+
+        function filterContacts(f) { currentFilter = f; applyFilter(); }
+
+        function applyFilter() {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('tab-active', b.dataset.f === currentFilter));
+            const q = document.getElementById('searchInput').value.trim().toLowerCase();
+            const list = allContacts.filter(c => (currentFilter === 'SEMUA' || c.type === currentFilter) &&
+                (!q || String(c.name).toLowerCase().includes(q) || String(c.phone || '').includes(q)));
+            document.getElementById('contact-list').innerHTML = list.length ? list.map(c => `
+                <div class="glass p-6 rounded-[2.5rem] fade-up">
+                    <div class="flex justify-between items-start">
+                        <div class="flex items-center gap-4 min-w-0">
+                            <div class="w-12 h-12 shrink-0 rounded-2xl ${c.type === 'Pelanggan' ? 'bg-blue-500/10 text-blue-400' : 'bg-purple-500/10 text-purple-400'} flex items-center justify-center font-black">${esc(String(c.name || '?').charAt(0))}</div>
+                            <div class="min-w-0"><p class="text-sm font-black uppercase truncate">${esc(c.name)}</p>
+                            <p class="text-[8px] text-slate-500 font-black uppercase tracking-widest">${esc(c.type)} • ${esc(c.phone || '-')}</p></div>
+                        </div>
+                        <div class="flex gap-2 shrink-0">
+                            <button onclick="editContact('${c.id}')" class="w-9 h-9 rounded-xl glass text-slate-400 hover:text-blue-500" aria-label="Edit"><i class="fas fa-pen-nib text-[10px]"></i></button>
+                            <button onclick="deleteContact('${c.id}')" class="w-9 h-9 rounded-xl glass text-slate-400 hover:text-red-500" aria-label="Padam"><i class="fas fa-trash-alt text-[10px]"></i></button>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-400 my-4 flex items-center gap-2"><i class="fas fa-location-dot text-blue-500 w-3"></i><span class="truncate">${esc(c.address || 'Tiada alamat')}</span></p>
+                    <div class="flex gap-2">
+                        <a href="tel:${esc(String(c.phone || '').replace(/[^\d+]/g, ''))}" class="flex-1 py-3 glass rounded-2xl flex items-center justify-center text-[9px] font-black gap-2 uppercase"><i class="fas fa-phone text-blue-500"></i> Call</a>
+                        <button onclick="openQuickText('${c.id}')" class="flex-[1.5] py-3 bg-emerald-600/20 rounded-2xl flex items-center justify-center text-[9px] font-black gap-2 uppercase border border-emerald-500/20"><i class="fab fa-whatsapp text-emerald-500 text-xs"></i> Quick Text</button>
+                    </div>
+                </div>`).join('') : `<p class="text-center label py-16">Tiada kenalan</p>`;
+        }
+
+        function toggleModal(show) { document.getElementById('contactModal').classList.toggle('active', show); }
+        function toggleQuickModal(show) { document.getElementById('quickTextModal').classList.toggle('active', show); }
+
+        function openAddModal() {
+            document.getElementById('modalTitle').innerText = 'Kenalan Baru';
+            ['editId', 'cName', 'cPhone', 'cEmail', 'cAddress'].forEach(k => document.getElementById(k).value = '');
+            document.getElementById('cType').value = 'Pelanggan';
+            toggleModal(true);
+        }
+
+        function editContact(id) {
+            const c = allContacts.find(x => x.id === id);
+            if (!c) return;
+            document.getElementById('modalTitle').innerText = 'Edit Kenalan';
+            document.getElementById('editId').value = id;
+            document.getElementById('cName').value = c.name || '';
+            document.getElementById('cPhone').value = c.phone || '';
+            document.getElementById('cEmail').value = c.email || '';
+            document.getElementById('cAddress').value = c.address || '';
+            document.getElementById('cType').value = c.type || 'Pelanggan';
+            toggleModal(true);
+        }
+
+        async function saveContact() {
+            const id = document.getElementById('editId').value;
+            const data = {
+                name: document.getElementById('cName').value.trim().toUpperCase(),
+                phone: document.getElementById('cPhone').value.trim(),
+                email: document.getElementById('cEmail').value.trim(),
+                address: document.getElementById('cAddress').value.trim(),
+                type: document.getElementById('cType').value,
+                updatedAt: fs.serverTimestamp()
+            };
+            if (!data.name) return alert('Nama wajib diisi.');
+            if (data.phone && data.phone.replace(/\D/g, '').length < 9) return alert('No. telefon tidak sah.');
+            const digits = data.phone.replace(/\D/g, '');
+            if (digits && allContacts.some(c => String(c.phone || '').replace(/\D/g, '') === digits && c.id !== id)) {
+                if (!confirm('No. telefon ini sudah wujud. Simpan juga?')) return;
+            }
+            try {
+                if (id) await fs.updateDoc(fs.doc(db, 'contacts', id), data);
+                else { data.createdAt = fs.serverTimestamp(); data.createdBy = getSysUser().name; await fs.addDoc(fs.collection(db, 'contacts'), data); }
+                toggleModal(false);
+                toast('Kenalan disimpan');
+            } catch (e) { alert('Ralat: ' + e.message); }
+        }
+
+        async function deleteContact(id) {
+            const c = allContacts.find(x => x.id === id);
+            if (!c || !confirm(`Padam kenalan ${c.name}?`)) return;
+            await fs.deleteDoc(fs.doc(db, 'contacts', id));
+            audit('DELETE_RECORD', `Kenalan ${c.name} (${c.phone || '-'}) dipadam.`, 'INFO', 'CRM');
+        }
+
+        function openQuickText(id) {
+            const c = allContacts.find(x => x.id === id);
+            if (!c) return;
+            if (!c.phone) return alert('Kenalan ini tiada no. telefon.');
+            document.getElementById('template-options').innerHTML = msgTemplates.map(t => {
+                const msg = t.text.replace('[NAMA]', c.name);
+                const url = `https://wa.me/${formatPhoneNumber(c.phone)}?text=${encodeURIComponent(msg)}`;
+                return `<a href="${url}" target="_blank" rel="noopener" onclick="toggleQuickModal(false)" class="block p-4 glass rounded-2xl hover:border-blue-500/50">
+                    <p class="text-[10px] font-black text-blue-400 mb-1 uppercase">${esc(t.title)}</p>
+                    <p class="text-[11px] text-slate-300 leading-tight">${esc(msg.length > 70 ? msg.slice(0, 70) + '…' : msg)}</p></a>`;
+            }).join('');
+            toggleQuickModal(true);
+        }
+
+        expose({ filterContacts, applyFilter, toggleModal, toggleQuickModal, openAddModal, editContact, saveContact, deleteContact, openQuickText });
+    </script>
+</body>
+</html>

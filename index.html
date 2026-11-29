@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#020617">
+    <title>KETICK OS | Next-Gen ERP</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="core.css">
+    <style>
+        .is-fullscreen header, .is-fullscreen #dashboard-view, .is-fullscreen .mobile-nav { display: none !important; }
+        .is-fullscreen #app-frame { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; border: none; z-index: 40; background: #020617; }
+        .is-fullscreen #floating-back { display: flex; }
+
+        #security-overlay { position: fixed; inset: 0; z-index: 9999; background: #020617; display: flex; align-items: center; justify-content: center; transition: opacity 0.5s; }
+        .pin-input { width: 60px; height: 75px; text-align: center; font-size: 28px; font-weight: 800; border-radius: 20px; background: rgba(255,255,255,0.03); border: 2px solid rgba(255,255,255,0.05); color: white; outline: none; transition: 0.3s; -webkit-text-security: disc; }
+        .pin-input:focus { border-color: #3b82f6; background: rgba(59,130,246,0.05); box-shadow: 0 0 25px rgba(59,130,246,0.2); }
+        .shake { animation: shake 0.4s; }
+        @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+
+        .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; color: #475569; transition: 0.3s; }
+        .nav-btn.active { color: #3b82f6; }
+        .nav-btn span { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
+
+        #floating-back { position: fixed; top: max(20px, env(safe-area-inset-top)); left: 20px; z-index: 100; width: 45px; height: 45px; background: #3b82f6; border-radius: 15px; display: none; align-items: center; justify-content: center; box-shadow: 0 10px 25px rgba(59,130,246,0.4); }
+
+        .module-item { cursor: pointer; text-align: center; }
+        .module-item.locked { opacity: 0.2; pointer-events: none; }
+        .stat-digit { font-variant-numeric: tabular-nums; }
+    </style>
+</head>
+<body id="master-body" class="pb-28">
+
+    <!-- ================= PIN LOCK ================= -->
+    <div id="security-overlay">
+        <div class="text-center px-6">
+            <div class="w-20 h-20 bg-blue-600/10 rounded-[2rem] flex items-center justify-center mx-auto mb-8 border border-blue-500/20">
+                <i class="fas fa-fingerprint text-blue-500 text-3xl"></i>
+            </div>
+            <h1 class="text-3xl font-black tracking-tighter uppercase">KETICK <span class="text-blue-500">OS</span></h1>
+            <p id="pin-msg" class="label mt-2 mb-10">Masukkan PIN 4 Digit</p>
+            <div id="pin-box" class="flex gap-3 justify-center mb-8">
+                <input class="pin-input" type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
+                <input class="pin-input" type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
+                <input class="pin-input" type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
+                <input class="pin-input" type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
+            </div>
+            <div class="flex flex-col gap-3 items-center">
+                <a href="staff.html" class="label hover:text-blue-400"><i class="fas fa-user-tie mr-1"></i> Staff Portal (IC)</a>
+                <a id="setup-link" href="setup.html" class="hidden label text-amber-500 hover:text-amber-400"><i class="fas fa-bolt mr-1"></i> Sistem belum disediakan — Setup</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= HEADER ================= -->
+    <header class="p-6 flex justify-between items-center">
+        <div class="flex items-center gap-4">
+            <img id="userAvatar" alt="" class="w-12 h-12 rounded-2xl object-cover border-2 border-white/10">
+            <div>
+                <p id="greeting" class="label">Selamat Datang</p>
+                <h2 id="userNameDisplay" class="text-sm font-black uppercase tracking-tight">-</h2>
+                <span id="userRoleBadge" class="text-[7px] font-black uppercase tracking-widest text-blue-400">-</span>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="lockSystem()" aria-label="Kunci" class="w-11 h-11 glass rounded-xl flex items-center justify-center text-slate-400 active:scale-90 transition"><i class="fas fa-lock text-sm"></i></button>
+            <button onclick="logout()" aria-label="Log keluar" class="w-11 h-11 glass rounded-xl flex items-center justify-center text-red-500 active:scale-90 transition"><i class="fas fa-power-off text-sm"></i></button>
+        </div>
+    </header>
+
+    <!-- ================= DASHBOARD ================= -->
+    <main id="dashboard-view" class="px-6 space-y-8">
+        <div class="glass p-8 rounded-[3rem] relative overflow-hidden">
+            <div class="absolute -top-20 -right-20 w-48 h-48 bg-blue-600/10 rounded-full blur-3xl"></div>
+            <p class="label">Jualan Hari Ini</p>
+            <h1 id="stat-today" class="text-4xl font-black tracking-tighter mt-2 stat-digit">RM 0.00</h1>
+            <p id="stat-today-count" class="text-[9px] font-bold text-slate-500 uppercase tracking-widest mt-1">0 transaksi</p>
+            <div class="grid grid-cols-3 gap-3 mt-8">
+                <div><p class="label">Untung Bersih</p><p id="stat-profit" class="text-sm font-black text-emerald-500 mt-1 stat-digit">RM 0.00</p></div>
+                <div><p class="label">Stok Rendah</p><p id="stat-lowstock" class="text-sm font-black text-amber-500 mt-1 stat-digit">0</p></div>
+                <div><p class="label">Staf Hadir</p><p id="stat-present" class="text-sm font-black text-blue-400 mt-1 stat-digit">0</p></div>
+            </div>
+        </div>
+
+        <div id="insight-card" class="hidden glass p-6 rounded-[2.5rem] border border-amber-500/10">
+            <p class="text-[10px] font-black text-amber-500 uppercase tracking-widest flex items-center gap-2 mb-4"><i class="fas fa-lightbulb"></i> Business Insight</p>
+            <div id="insight-list" class="space-y-2 text-[11px] font-bold text-slate-300"></div>
+        </div>
+
+        <div>
+            <p class="label mb-6 px-2">Modul Sistem</p>
+            <div id="module-grid" class="grid grid-cols-3 md:grid-cols-4 gap-y-8 gap-x-4"></div>
+        </div>
+    </main>
+
+    <iframe id="app-frame" class="hidden" title="Modul"></iframe>
+    <button id="floating-back" onclick="loadModule('dashboard')" aria-label="Kembali"><i class="fas fa-arrow-left text-white"></i></button>
+
+    <!-- ================= NAV ================= -->
+    <nav class="mobile-nav fixed bottom-0 inset-x-0 glass border-t border-white/5 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex z-30" style="background:rgba(2,6,23,0.9)">
+        <button class="nav-btn active" onclick="loadModule('dashboard')"><i class="fas fa-house"></i><span>Home</span></button>
+        <button class="nav-btn" data-mod="pos" onclick="loadModule('pos')"><i class="fas fa-cash-register"></i><span>POS</span></button>
+        <button class="nav-btn" data-mod="stock" onclick="loadModule('stock')"><i class="fas fa-boxes-stacked"></i><span>Stok</span></button>
+        <button class="nav-btn" data-mod="report" onclick="loadModule('report')"><i class="fas fa-chart-simple"></i><span>Report</span></button>
+    </nav>
+
+    <script type="module">
+        import { db, fs, fmtRM, toSen, tsDate, dayKey, esc, setSession, clearSession, getSession, canAccess, audit, placeholderImg, expose } from './core.js';
+
+        const MODULES = [
+            { id: 'pos',        name: 'POS',         icon: 'fa-cash-register',        color: 'text-emerald-400' },
+            { id: 'sales',      name: 'Jualan',      icon: 'fa-receipt',              color: 'text-emerald-300' },
+            { id: 'stock',      name: 'Inventori',   icon: 'fa-boxes-stacked',        color: 'text-amber-400' },
+            { id: 'my-invoice', name: 'Billing',     icon: 'fa-file-invoice',         color: 'text-sky-400' },
+            { id: 'contact',    name: 'CRM',         icon: 'fa-address-book',         color: 'text-indigo-400' },
+            { id: 'accounting', name: 'Accounting',  icon: 'fa-file-invoice-dollar',  color: 'text-purple-400' },
+            { id: 'bank',       name: 'Bank',        icon: 'fa-building-columns',     color: 'text-blue-400' },
+            { id: 'report',     name: 'Analytics',   icon: 'fa-chart-line',           color: 'text-cyan-400' },
+            { id: 'HR',         name: 'HR & Staf',   icon: 'fa-user-group',           color: 'text-pink-400' },
+            { id: 'LHDNxZAKAT', name: 'LHDN/Zakat',  icon: 'fa-scale-balanced',       color: 'text-teal-400' },
+            { id: 'GUARDIAN',   name: 'Guardian',    icon: 'fa-user-secret',          color: 'text-red-400' },
+            { id: 'setting',    name: 'Settings',    icon: 'fa-users-gear',           color: 'text-blue-500', path: 'setting.html' },
+        ];
+        const pathOf = (id) => (MODULES.find(m => m.id === id)?.path) || `${id}/index.html`;
+
+        const MAX_TRIES = 5, LOCK_MS = 30000, IDLE_MS = 10 * 60 * 1000;
+        let failCount = Number(sessionStorage.getItem('ketick_pinfail') || 0);
+        let lockedUntil = Number(sessionStorage.getItem('ketick_pinlock') || 0);
+        let currentUser = null, idleTimer = null, unsubs = [];
+
+        // Modul dalam iframe panggil ini untuk tahu siapa user
+        window.getSystemUser = () => currentUser ? { name: currentUser.name, role: currentUser.role } : { name: 'UNKNOWN', role: 'none' };
+
+        /* ---------- PIN ---------- */
+        const pins = [...document.querySelectorAll('.pin-input')];
+        pins.forEach((inp, i) => {
+            inp.addEventListener('input', () => {
+                inp.value = inp.value.replace(/\D/g, '').slice(-1);
+                if (inp.value && i < 3) pins[i + 1].focus();
+                if (pins.every(p => p.value)) verifyAccess();
+            });
+            inp.addEventListener('keydown', e => {
+                if (e.key === 'Backspace' && !inp.value && i > 0) { pins[i - 1].focus(); pins[i - 1].value = ''; }
+            });
+            inp.addEventListener('paste', e => {
+                const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 4);
+                if (d.length === 4) { e.preventDefault(); d.split('').forEach((c, k) => pins[k].value = c); verifyAccess(); }
+            });
+        });
+
+        function resetPins(msg) {
+            pins.forEach(p => p.value = '');
+            const box = document.getElementById('pin-box');
+            box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+            if (msg) document.getElementById('pin-msg').innerText = msg;
+            pins[0].focus();
+        }
+
+        async function verifyAccess() {
+            if (Date.now() < lockedUntil) {
+                return resetPins(`Terkunci. Cuba lagi dalam ${Math.ceil((lockedUntil - Date.now()) / 1000)}s`);
+            }
+            const pin = pins.map(p => p.value).join('');
+            const snap = await fs.getDocs(fs.query(fs.collection(db, 'system_users'), fs.where('pin', '==', pin)));
+            if (snap.empty) {
+                failCount++;
+                sessionStorage.setItem('ketick_pinfail', failCount);
+                if (failCount >= MAX_TRIES) {
+                    lockedUntil = Date.now() + LOCK_MS;
+                    sessionStorage.setItem('ketick_pinlock', lockedUntil);
+                    failCount = 0; sessionStorage.setItem('ketick_pinfail', 0);
+                    audit('LOGIN_SUSPICIOUS', `${MAX_TRIES} percubaan PIN salah berturut-turut. Dashboard dikunci 30s.`, 'KRITIKAL', 'DASHBOARD');
+                    return resetPins('Terlalu banyak cubaan. Dikunci 30s');
+                }
+                return resetPins(`PIN tidak sah (${MAX_TRIES - failCount} cubaan lagi)`);
+            }
+            failCount = 0; sessionStorage.setItem('ketick_pinfail', 0);
+            const d = snap.docs[0];
+            unlock({ id: d.id, ...d.data() });
+        }
+
+        function unlock(user) {
+            currentUser = user;
+            setSession(user);
+            document.getElementById('userAvatar').src = user.photoURL || placeholderImg(user.name);
+            document.getElementById('userNameDisplay').innerText = user.name;
+            document.getElementById('userRoleBadge').innerText = String(user.role).toUpperCase();
+            const h = new Date().getHours();
+            document.getElementById('greeting').innerText = h < 12 ? 'Selamat Pagi' : h < 15 ? 'Selamat Tengah Hari' : h < 19 ? 'Selamat Petang' : 'Selamat Malam';
+            const ov = document.getElementById('security-overlay');
+            ov.style.opacity = '0';
+            setTimeout(() => ov.style.display = 'none', 500);
+            renderModules();
+            startSync();
+            resetIdle();
+        }
+
+        function lockSystem() {
+            loadModule('dashboard');
+            unsubs.forEach(u => u()); unsubs = [];
+            currentUser = null;
+            clearSession();
+            const ov = document.getElementById('security-overlay');
+            ov.style.display = 'flex';
+            requestAnimationFrame(() => ov.style.opacity = '1');
+            document.getElementById('pin-msg').innerText = 'Masukkan PIN 4 Digit';
+            pins.forEach(p => p.value = ''); pins[0].focus();
+        }
+        function logout() { if (confirm('Log keluar dari sistem?')) lockSystem(); }
+
+        function resetIdle() {
+            clearTimeout(idleTimer);
+            if (currentUser) idleTimer = setTimeout(lockSystem, IDLE_MS);
+        }
+        ['click', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, resetIdle, { passive: true }));
+
+        /* ---------- Modul ---------- */
+        function renderModules() {
+            document.getElementById('module-grid').innerHTML = MODULES.map(m => `
+                <div onclick="loadModule('${m.id}')" class="module-item group ${canAccess(m.id, currentUser) ? '' : 'locked'}">
+                    <div class="w-20 h-20 glass rounded-[2.5rem] flex items-center justify-center ${m.color} text-3xl mx-auto mb-3 group-active:scale-90 transition shadow-lg"><i class="fas ${m.icon}"></i></div>
+                    <span class="text-[10px] font-black uppercase text-slate-400 tracking-widest">${m.name}</span>
+                </div>`).join('');
+            document.querySelectorAll('.nav-btn[data-mod]').forEach(b => b.style.display = canAccess(b.dataset.mod, currentUser) ? '' : 'none');
+        }
+
+        function loadModule(id) {
+            const body = document.getElementById('master-body');
+            const frame = document.getElementById('app-frame');
+            const dash = document.getElementById('dashboard-view');
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', (b.dataset.mod || 'dashboard') === id));
+
+            if (id === 'dashboard') {
+                body.classList.remove('is-fullscreen');
+                frame.classList.add('hidden');
+                dash.style.display = '';
+                frame.src = 'about:blank';
+                return;
+            }
+            if (!canAccess(id, currentUser)) {
+                audit('LOGIN_SUSPICIOUS', `Cubaan buka modul ${id} tanpa kebenaran.`, 'AMARAN', 'DASHBOARD');
+                return alert('Akses ditolak untuk modul ini.');
+            }
+            body.classList.add('is-fullscreen');
+            frame.classList.remove('hidden');
+            dash.style.display = 'none';
+            frame.src = pathOf(id);
+        }
+
+        /* ---------- Live stats ---------- */
+        function startSync() {
+            unsubs.forEach(u => u()); unsubs = [];
+            let sales = [], acc = [], inv = [], att = [];
+            const recompute = () => {
+                const today = dayKey();
+                const todays = sales.filter(s => { const d = tsDate(s.timestamp); return d && dayKey(d) === today && !s.voided; });
+                const todaySen = todays.reduce((a, s) => a + toSen(s.totalPrice ?? s.grandTotal), 0);
+                document.getElementById('stat-today').innerText = fmtRM(todaySen / 100);
+                document.getElementById('stat-today-count').innerText = `${todays.length} transaksi`;
+
+                const net = acc.reduce((a, t) => a + (t.type === 'income' ? 1 : -1) * toSen(t.amount), 0) / 100;
+                const pEl = document.getElementById('stat-profit');
+                pEl.innerText = fmtRM(net);
+                pEl.className = `text-sm font-black mt-1 stat-digit ${net < 0 ? 'text-red-500' : 'text-emerald-500'}`;
+
+                const low = inv.filter(p => Number(p.stock) <= Number(p.min_stock ?? 5));
+                document.getElementById('stat-lowstock').innerText = low.length;
+
+                const present = new Set(att.filter(a => { const d = tsDate(a.timestamp); return d && dayKey(d) === today && a.type === 'IN'; }).map(a => a.staff_id));
+                document.getElementById('stat-present').innerText = present.size;
+
+                // Insight berasaskan peraturan (tiada AI/API)
+                const tips = [];
+                if (low.length) tips.push(`<i class="fas fa-box text-amber-500 mr-2"></i>${low.length} item stok rendah: ${low.slice(0, 3).map(p => esc(p.name)).join(', ')}${low.length > 3 ? '…' : ''}`);
+                if (net < 0) tips.push(`<i class="fas fa-arrow-trend-down text-red-500 mr-2"></i>Perbelanjaan melebihi pendapatan sebanyak ${fmtRM(-net)}.`);
+                const yest = new Date(); yest.setDate(yest.getDate() - 1);
+                const ySen = sales.filter(s => { const d = tsDate(s.timestamp); return d && dayKey(d) === dayKey(yest) && !s.voided; }).reduce((a, s) => a + toSen(s.totalPrice ?? s.grandTotal), 0);
+                if (ySen > 0) {
+                    const pct = Math.round(((todaySen - ySen) / ySen) * 100);
+                    tips.push(`<i class="fas fa-chart-line ${pct >= 0 ? 'text-emerald-500' : 'text-red-500'} mr-2"></i>Jualan hari ini ${pct >= 0 ? 'naik' : 'turun'} ${Math.abs(pct)}% berbanding semalam.`);
+                }
+                const showInsight = tips.length && ['owner', 'admin'].includes(currentUser?.role);
+                document.getElementById('insight-card').classList.toggle('hidden', !showInsight);
+                document.getElementById('insight-list').innerHTML = tips.map(t => `<p>${t}</p>`).join('');
+            };
+            const rows = (snap) => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            unsubs.push(fs.onSnapshot(fs.collection(db, 'sales'), s => { sales = rows(s); recompute(); }));
+            unsubs.push(fs.onSnapshot(fs.collection(db, 'accounting'), s => { acc = rows(s); recompute(); }));
+            unsubs.push(fs.onSnapshot(fs.collection(db, 'inventory'), s => { inv = rows(s); recompute(); }));
+            unsubs.push(fs.onSnapshot(fs.collection(db, 'hr_attendance'), s => { att = rows(s); recompute(); }));
+        }
+
+        // Mesej dari modul (origin sama sahaja)
+        window.addEventListener('message', (e) => {
+            if (e.origin !== location.origin) return;
+            if (e.data?.type === 'GO_HOME') loadModule('dashboard');
+        });
+
+        expose({ loadModule, lockSystem, logout });
+
+        /* ---------- Boot ---------- */
+        (async () => {
+            const owners = await fs.getDocs(fs.query(fs.collection(db, 'system_users'), fs.limit(1)));
+            if (owners.empty) document.getElementById('setup-link').classList.remove('hidden');
+
+            // Sesi masih aktif dalam tab ini (cth refresh) — sambung terus
+            const s = getSession();
+            if (s) {
+                const u = await fs.getDoc(fs.doc(db, 'system_users', s.id));
+                if (u.exists()) return unlock({ id: u.id, ...u.data() });
+                clearSession();
+            }
+            pins[0].focus();
+        })();
+
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    </script>
+</body>
+</html>

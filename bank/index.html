@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bank & Wallet | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../core.css">
+    <style>
+        .bank-card { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 1px solid rgba(59,130,246,0.2); }
+        @keyframes alert-pulse { 0%,100% { background: rgba(239,68,68,0.1); } 50% { background: rgba(239,68,68,0.3); } }
+        .anomaly-bg { animation: alert-pulse 1.5s infinite; border-color: rgba(239,68,68,0.5) !important; }
+    </style>
+</head>
+<body class="p-4 lg:p-8 pb-24 no-scrollbar">
+
+    <div class="mb-8 flex justify-between items-center px-2">
+        <div>
+            <h1 class="text-2xl font-black tracking-tighter uppercase italic text-blue-500">Bank <span class="text-white">& Wallet</span></h1>
+            <p id="hq-name-display" class="label mt-1">KETICK OS</p>
+        </div>
+        <div id="integrity-status" class="flex items-center gap-2 bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20">
+            <div id="status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
+            <span id="integrity-text" class="text-[8px] font-black text-emerald-500 uppercase tracking-widest">Ledger Seimbang</span>
+        </div>
+    </div>
+
+    <div class="glass p-6 rounded-[2.5rem] mb-6">
+        <p class="label">Jumlah Tunai & Bank</p>
+        <h2 id="total-balance" class="text-3xl font-black tracking-tighter mt-1">RM 0.00</h2>
+    </div>
+
+    <div class="flex justify-between items-center mb-3 px-2">
+        <p class="label">Akaun</p>
+        <button onclick="openAccountModal()" class="label text-blue-400"><i class="fas fa-plus mr-1"></i> Akaun</button>
+    </div>
+    <div id="accounts" class="flex gap-3 overflow-x-auto no-scrollbar mb-8 pb-2"></div>
+
+    <div class="glass p-6 rounded-[2.5rem] mb-8 space-y-3">
+        <p class="text-[10px] font-black uppercase tracking-widest text-blue-400 mb-2"><i class="fas fa-right-left mr-1"></i> Transaksi Baru</p>
+        <select id="tx-type" class="input-style" onchange="updateTxForm()">
+            <option value="TRANSFER">Pindahan antara akaun</option>
+            <option value="DEPOSIT">Masuk (Deposit)</option>
+            <option value="WITHDRAW">Keluar (Pengeluaran)</option>
+        </select>
+        <div class="grid grid-cols-2 gap-3">
+            <select id="tx-from" class="input-style text-xs"></select>
+            <select id="tx-to" class="input-style text-xs"></select>
+        </div>
+        <input id="tx-amount" type="number" min="0.01" step="0.01" class="input-style" placeholder="Jumlah (RM)">
+        <input id="tx-note" class="input-style uppercase" maxlength="80" placeholder="Rujukan / Tujuan">
+        <input type="file" id="receipt-upload" accept="image/*" capture="environment" class="hidden" onchange="previewReceipt(this)">
+        <div onclick="document.getElementById('receipt-upload').click()" class="cursor-pointer bg-slate-900 border-2 border-dashed border-white/5 rounded-2xl h-28 flex items-center justify-center overflow-hidden">
+            <img id="receipt-preview" class="hidden w-full h-full object-cover" alt="">
+            <div id="placeholder-box" class="text-center"><i class="fas fa-camera text-xl text-slate-700 mb-1"></i><p class="text-[8px] font-black text-slate-600 uppercase">Snap Bukti Bank-In</p></div>
+        </div>
+        <button onclick="executeTransfer()" id="execBtn" class="w-full btn btn-blue">Execute & Secure Audit</button>
+    </div>
+
+    <p class="label mb-3 px-2">Sejarah Transaksi</p>
+    <div id="tx-list" class="space-y-3"></div>
+
+    <div id="accountModal" class="modal">
+        <div class="glass w-full max-w-sm rounded-[3rem] p-8 border border-white/10 space-y-3">
+            <p class="label mb-2">Akaun Baru</p>
+            <input id="acc-name" class="input-style uppercase" placeholder="Nama (cth MAYBANK, TNG, TUNAI LACI)" maxlength="30">
+            <select id="acc-type" class="input-style"><option>BANK</option><option>E-WALLET</option><option>TUNAI</option></select>
+            <input id="acc-no" class="input-style" placeholder="No. Akaun (4 digit akhir sahaja)" maxlength="4" inputmode="numeric">
+            <input id="acc-opening" type="number" step="0.01" class="input-style" placeholder="Baki Pembukaan (RM)">
+            <div class="flex gap-3 pt-2">
+                <button onclick="closeAccountModal()" class="btn btn-ghost flex-1">Batal</button>
+                <button onclick="saveAccount()" class="btn btn-blue flex-1">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="proofModal" class="modal" onclick="this.classList.remove('active')">
+        <img id="proofImg" class="max-w-full max-h-[85vh] rounded-2xl" alt="Bukti">
+    </div>
+
+    <script type="module">
+        import { db, fs, fmtRM, toSen, tsDate, esc, requireAccess, getSysUser, audit, toast, compressImage, expose } from '../core.js';
+        requireAccess('bank');
+
+        const LARGE_TX = 5000;          // RM — pindahan besar = KRITIKAL
+        const NIGHT = [23, 6];          // 11pm–6am = luar waktu
+        let accounts = [], txs = [], proof = '';
+
+        fs.onSnapshot(fs.doc(db, 'system_settings', 'hq_profile'), d => {
+            document.getElementById('hq-name-display').innerText = d.exists() ? (d.data().nama_syarikat || 'KETICK OS') : 'KETICK OS';
+        });
+        fs.onSnapshot(fs.collection(db, 'bank_accounts'), s => { accounts = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); });
+        fs.onSnapshot(fs.query(fs.collection(db, 'bank_tx'), fs.orderBy('timestamp', 'desc')), s => { txs = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); });
+
+        // Baki dikira dari ledger (pembukaan + semua transaksi) — tidak boleh "edit" baki terus
+        function balanceSen(accId) {
+            const a = accounts.find(x => x.id === accId);
+            let sen = toSen(a?.opening);
+            txs.forEach(t => { if (t.to === accId) sen += toSen(t.amount); if (t.from === accId) sen -= toSen(t.amount); });
+            return sen;
+        }
+
+        function render() {
+            const total = accounts.reduce((s, a) => s + balanceSen(a.id), 0);
+            document.getElementById('total-balance').innerText = fmtRM(total / 100);
+
+            const negative = accounts.filter(a => balanceSen(a.id) < 0);
+            const anomaly = negative.length || txs.some(t => t.flag && (Date.now() - (tsDate(t.timestamp)?.getTime() || 0)) < 86400000);
+            document.getElementById('integrity-status').classList.toggle('anomaly-bg', !!anomaly);
+            document.getElementById('integrity-text').innerText = negative.length ? `Baki negatif: ${negative.map(a => a.name).join(', ')}` : anomaly ? 'Anomali 24 jam' : 'Ledger Seimbang';
+            document.getElementById('integrity-text').className = `text-[8px] font-black uppercase tracking-widest ${anomaly ? 'text-red-500' : 'text-emerald-500'}`;
+            document.getElementById('status-dot').className = `w-1.5 h-1.5 rounded-full animate-pulse ${anomaly ? 'bg-red-500' : 'bg-emerald-500'}`;
+
+            const icon = { BANK: 'fa-building-columns', 'E-WALLET': 'fa-wallet', TUNAI: 'fa-money-bill-wave' };
+            document.getElementById('accounts').innerHTML = accounts.length ? accounts.map(a => `
+                <div class="bank-card min-w-[210px] p-5 rounded-[2rem]">
+                    <div class="flex justify-between items-start mb-6"><i class="fas ${icon[a.type] || 'fa-wallet'} text-blue-400"></i><span class="text-[7px] font-black uppercase text-slate-500">${esc(a.type)}</span></div>
+                    <p class="text-[10px] font-black uppercase">${esc(a.name)}</p>
+                    <p class="text-[8px] font-mono text-slate-500">${a.accNo ? '•••• ' + esc(a.accNo) : '-'}</p>
+                    <p class="text-lg font-black mt-2 ${balanceSen(a.id) < 0 ? 'text-red-500' : ''}">${fmtRM(balanceSen(a.id) / 100)}</p>
+                </div>`).join('') : `<p class="label py-6 px-2">Tiada akaun. Tambah akaun dahulu.</p>`;
+
+            const opts = accounts.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+            ['tx-from', 'tx-to'].forEach(id => { const el = document.getElementById(id); const v = el.value; el.innerHTML = opts; if (v) el.value = v; });
+            updateTxForm();
+
+            const name = (id) => accounts.find(a => a.id === id)?.name || '-';
+            document.getElementById('tx-list').innerHTML = txs.length ? txs.slice(0, 50).map(t => {
+                const d = tsDate(t.timestamp) || new Date(0);
+                const label = t.type === 'TRANSFER' ? `${esc(name(t.from))} → ${esc(name(t.to))}` : t.type === 'DEPOSIT' ? `Masuk ke ${esc(name(t.to))}` : `Keluar dari ${esc(name(t.from))}`;
+                return `<div class="glass p-4 rounded-[1.5rem] flex items-center gap-3 ${t.flag ? 'border-red-500/30' : ''}">
+                    <div class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${t.type === 'DEPOSIT' ? 'bg-emerald-500/10 text-emerald-500' : t.type === 'WITHDRAW' ? 'bg-red-500/10 text-red-500' : 'bg-blue-500/10 text-blue-400'}"><i class="fas ${t.type === 'TRANSFER' ? 'fa-right-left' : t.type === 'DEPOSIT' ? 'fa-arrow-down' : 'fa-arrow-up'}"></i></div>
+                    <div class="flex-1 min-w-0"><p class="text-[10px] font-black uppercase truncate">${label}</p>
+                    <p class="text-[8px] text-slate-500 font-bold uppercase truncate">${esc(t.note || '-')} • ${esc(t.by)} • ${d.toLocaleString('ms-MY', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                    ${t.flag ? `<p class="text-[7px] font-black text-red-500 uppercase mt-1">${esc(t.flag)}</p>` : ''}</div>
+                    <div class="text-right shrink-0"><p class="text-xs font-black">${fmtRM(t.amount)}</p>
+                    ${t.proof ? `<button onclick="showProof('${t.id}')" class="text-[8px] font-black text-blue-400 uppercase">Bukti</button>` : ''}</div>
+                </div>`;
+            }).join('') : `<p class="text-center label py-10">Tiada transaksi</p>`;
+        }
+
+        function updateTxForm() {
+            const t = document.getElementById('tx-type').value;
+            document.getElementById('tx-from').style.display = t === 'DEPOSIT' ? 'none' : '';
+            document.getElementById('tx-to').style.display = t === 'WITHDRAW' ? 'none' : '';
+        }
+
+        async function previewReceipt(input) {
+            const f = input.files[0];
+            if (!f) return;
+            try {
+                proof = await compressImage(f, 900, 0.7);
+                const img = document.getElementById('receipt-preview');
+                img.src = proof; img.classList.remove('hidden');
+                document.getElementById('placeholder-box').classList.add('hidden');
+            } catch (e) { alert(e.message); }
+        }
+
+        async function executeTransfer() {
+            const type = document.getElementById('tx-type').value;
+            const from = type === 'DEPOSIT' ? null : document.getElementById('tx-from').value;
+            const to = type === 'WITHDRAW' ? null : document.getElementById('tx-to').value;
+            const amount = Math.round((parseFloat(document.getElementById('tx-amount').value) || 0) * 100) / 100;
+            const note = document.getElementById('tx-note').value.trim().toUpperCase();
+
+            if (!accounts.length) return alert('Tambah akaun dahulu.');
+            if (!(amount > 0)) return alert('Jumlah tidak sah.');
+            if (type === 'TRANSFER' && from === to) return alert('Akaun sumber dan destinasi sama.');
+            if (from && balanceSen(from) < toSen(amount) && !confirm('Baki tidak mencukupi. Teruskan (baki akan negatif)?')) return;
+            if (!note) return alert('Rujukan / tujuan wajib diisi.');
+
+            const h = new Date().getHours();
+            const flags = [];
+            if (amount >= LARGE_TX) flags.push(`NILAI BESAR ≥ ${fmtRM(LARGE_TX)}`);
+            if (h >= NIGHT[0] || h < NIGHT[1]) flags.push('LUAR WAKTU OPERASI');
+            if (type !== 'DEPOSIT' && !proof) flags.push('TIADA BUKTI');
+            const flag = flags.join(' • ');
+
+            const btn = document.getElementById('execBtn');
+            btn.disabled = true; btn.innerText = 'MEMPROSES...';
+            try {
+                const user = getSysUser();
+                await fs.addDoc(fs.collection(db, 'bank_tx'), { type, from, to, amount, note, proof, flag, by: user.name, timestamp: fs.serverTimestamp() });
+                const name = (id) => accounts.find(a => a.id === id)?.name || '-';
+                const desc = type === 'TRANSFER' ? `${name(from)} → ${name(to)}` : type === 'DEPOSIT' ? `Deposit ke ${name(to)}` : `Keluar dari ${name(from)}`;
+                await audit('PINDAHAN_WANG', `${desc} ${fmtRM(amount)} (${note})${flag ? ' — ' + flag : ''}`, flags.some(f => !f.startsWith('TIADA')) ? 'KRITIKAL' : flag ? 'AMARAN' : 'INFO', 'BANK');
+
+                document.getElementById('tx-amount').value = '';
+                document.getElementById('tx-note').value = '';
+                proof = '';
+                document.getElementById('receipt-preview').classList.add('hidden');
+                document.getElementById('placeholder-box').classList.remove('hidden');
+                toast(flag ? 'Disimpan — ditanda Guardian' : 'Transaksi disimpan', flag ? 'warn' : 'ok');
+            } catch (e) { alert('Ralat: ' + e.message); }
+            finally { btn.disabled = false; btn.innerText = 'Execute & Secure Audit'; }
+        }
+
+        function showProof(id) {
+            const t = txs.find(x => x.id === id);
+            if (!t?.proof) return;
+            document.getElementById('proofImg').src = t.proof;
+            document.getElementById('proofModal').classList.add('active');
+        }
+
+        function openAccountModal() { ['acc-name', 'acc-no', 'acc-opening'].forEach(k => document.getElementById(k).value = ''); document.getElementById('accountModal').classList.add('active'); }
+        function closeAccountModal() { document.getElementById('accountModal').classList.remove('active'); }
+
+        async function saveAccount() {
+            const name = document.getElementById('acc-name').value.trim().toUpperCase();
+            const accNo = document.getElementById('acc-no').value.replace(/\D/g, '').slice(-4);
+            const opening = Math.round((parseFloat(document.getElementById('acc-opening').value) || 0) * 100) / 100;
+            if (!name) return alert('Nama akaun wajib.');
+            await fs.addDoc(fs.collection(db, 'bank_accounts'), { name, type: document.getElementById('acc-type').value, accNo, opening, createdBy: getSysUser().name, createdAt: fs.serverTimestamp() });
+            audit('PINDAHAN_WANG', `Akaun baru ${name} dibuka dengan baki ${fmtRM(opening)}.`, 'INFO', 'BANK');
+            closeAccountModal();
+        }
+
+        expose({ updateTxForm, previewReceipt, executeTransfer, showProof, openAccountModal, closeAccountModal, saveAccount });
+    </script>
+</body>
+</html>

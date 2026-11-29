@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>POS Terminal | KETICK OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../core.css">
+    <style>
+        .product-card { cursor: pointer; transition: 0.2s; }
+        .product-card:active { transform: scale(0.95); }
+        .product-card.out { opacity: 0.35; pointer-events: none; }
+        .key { height: 56px; border-radius: 18px; background: rgba(255,255,255,0.04); font-weight: 800; font-size: 18px; }
+        .key:active { background: rgba(59,130,246,0.2); }
+        .pay-opt.active { border-color: #10b981; background: rgba(16,185,129,0.1); color: #fff; }
+        #cart-overlay { transition: transform 0.4s; }
+        @media print { body * { visibility: hidden; } #receipt-print, #receipt-print * { visibility: visible; } #receipt-print { position: absolute; inset: 0; } }
+    </style>
+</head>
+<body class="no-scrollbar">
+
+    <div class="p-5 pb-40">
+        <div class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-2xl font-black italic tracking-tighter">TERMINAL <span class="text-emerald-500">POS</span></h1>
+                <p id="cashier" class="label mt-1">Kaunter</p>
+            </div>
+            <button onclick="toggleCart(true)" class="relative w-12 h-12 glass rounded-2xl flex items-center justify-center text-emerald-500">
+                <i class="fas fa-basket-shopping"></i>
+                <span id="cart-count" class="absolute -top-1 -right-1 w-5 h-5 bg-emerald-500 text-[9px] font-black rounded-full flex items-center justify-center text-white">0</span>
+            </button>
+        </div>
+
+        <div class="relative mb-4">
+            <input id="search" type="search" placeholder="Cari produk / SKU..." class="input-style pl-11" oninput="renderProducts()">
+            <i class="fas fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-600 text-xs"></i>
+        </div>
+        <div id="cat-bar" class="flex gap-2 overflow-x-auto no-scrollbar mb-6"></div>
+
+        <div id="productGrid" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+    </div>
+
+    <!-- Bar total bawah -->
+    <div class="fixed bottom-0 inset-x-0 p-4 z-20" style="background:linear-gradient(transparent,#020617 30%)">
+        <button onclick="toggleCart(true)" class="w-full btn btn-green h-16 flex justify-between items-center px-6 text-xs">
+            <span><i class="fas fa-basket-shopping mr-2"></i>Lihat Bakul</span>
+            <span id="bar-total" class="text-base tracking-tight">RM 0.00</span>
+        </button>
+    </div>
+
+    <!-- Bakul -->
+    <div id="cart-overlay" class="fixed inset-0 bg-[#020617] translate-y-full z-[200] flex flex-col">
+        <div class="p-6 flex justify-between items-center">
+            <h2 class="text-2xl font-black italic">BAKUL <span class="text-emerald-500">JUALAN</span></h2>
+            <button onclick="toggleCart(false)" class="w-10 h-10 glass rounded-full flex items-center justify-center"><i class="fas fa-times text-slate-400 text-sm"></i></button>
+        </div>
+        <div id="cart-items" class="flex-grow overflow-y-auto no-scrollbar px-6 space-y-3"></div>
+        <div class="p-6 glass rounded-t-[3rem] space-y-4">
+            <input id="cust-name" class="input-style text-xs uppercase" maxlength="40" placeholder="Nama Pelanggan (pilihan)" list="contact-list">
+            <datalist id="contact-list"></datalist>
+            <button onclick="triggerPanic()" class="w-full p-3 btn-red rounded-2xl font-black uppercase tracking-widest text-[9px]"><i class="fas fa-triangle-exclamation mr-1"></i> Emergency Panic</button>
+            <div class="flex justify-between items-center px-2">
+                <span class="label">Total Harga</span>
+                <span id="total-price" class="text-3xl font-black italic tracking-tighter">RM 0.00</span>
+            </div>
+            <button onclick="showPayment()" class="w-full btn btn-green h-14 text-xs">Bayar Sekarang</button>
+        </div>
+    </div>
+
+    <!-- Bayaran -->
+    <div id="pay-modal" class="modal">
+        <div class="glass w-full max-w-sm rounded-[3rem] p-8 border border-white/10">
+            <div class="flex justify-between items-center mb-6">
+                <p class="label">Kaedah Bayaran</p>
+                <button onclick="closePayment()" class="text-slate-500"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mb-6">
+                <button class="pay-opt active glass rounded-2xl py-3 text-[9px] font-black uppercase text-slate-400 border" data-m="Tunai" onclick="setMethod('Tunai')"><i class="fas fa-money-bill block mb-1"></i>Tunai</button>
+                <button class="pay-opt glass rounded-2xl py-3 text-[9px] font-black uppercase text-slate-400 border" data-m="QR" onclick="setMethod('QR')"><i class="fas fa-qrcode block mb-1"></i>QR Pay</button>
+                <button class="pay-opt glass rounded-2xl py-3 text-[9px] font-black uppercase text-slate-400 border" data-m="Kad" onclick="setMethod('Kad')"><i class="fas fa-credit-card block mb-1"></i>Kad</button>
+            </div>
+            <div class="flex justify-between items-end mb-4">
+                <div><p class="label">Perlu Dibayar</p><p id="pay-grand-total" class="text-xl font-black text-emerald-500 italic">RM 0.00</p></div>
+                <div class="text-right"><p class="label">Diterima</p><p id="pay-received" class="text-xl font-black italic">RM 0.00</p></div>
+            </div>
+            <div id="keypad" class="grid grid-cols-3 gap-2 mb-4">
+                <button class="key" onclick="key('1')">1</button><button class="key" onclick="key('2')">2</button><button class="key" onclick="key('3')">3</button>
+                <button class="key" onclick="key('4')">4</button><button class="key" onclick="key('5')">5</button><button class="key" onclick="key('6')">6</button>
+                <button class="key" onclick="key('7')">7</button><button class="key" onclick="key('8')">8</button><button class="key" onclick="key('9')">9</button>
+                <button class="key text-sm" onclick="key('C')">C</button><button class="key" onclick="key('0')">0</button><button class="key text-sm" onclick="key('EXACT')">TEPAT</button>
+            </div>
+            <div class="flex justify-between items-center glass rounded-2xl p-4 mb-6">
+                <span class="label">Baki</span><span id="calc-change" class="text-xl font-black italic">RM 0.00</span>
+            </div>
+            <button id="btnCheckout" onclick="finalCheckout()" class="w-full btn btn-green h-14 text-xs">Sahkan Jualan</button>
+        </div>
+    </div>
+
+    <!-- Resit -->
+    <div id="receipt-modal" class="modal">
+        <div class="bg-white text-slate-900 w-full max-w-xs rounded-[2rem] p-6">
+            <div id="receipt-print" class="font-mono text-[11px] leading-relaxed"></div>
+            <div class="grid grid-cols-2 gap-2 mt-6 no-print">
+                <button onclick="window.print()" class="btn bg-slate-900 text-white"><i class="fas fa-print mr-1"></i>Cetak</button>
+                <button onclick="closeReceipt()" class="btn bg-emerald-600 text-white">Selesai</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { db, fs, fmtRM, toSen, esc, requireAccess, getSysUser, audit, toast, placeholderImg, expose, nextDocNo } from '../core.js';
+        requireAccess('pos');
+
+        let allProducts = [], cart = [], method = 'Tunai', inputStr = '', category = 'SEMUA';
+        const user = getSysUser();
+        document.getElementById('cashier').innerText = `Kaunter • ${user.name}`;
+
+        fs.onSnapshot(fs.collection(db, 'inventory'), snap => {
+            allProducts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            renderCats(); renderProducts();
+        });
+        fs.onSnapshot(fs.collection(db, 'contacts'), snap => {
+            document.getElementById('contact-list').innerHTML = snap.docs.map(d => d.data()).filter(c => c.type !== 'Pembekal').map(c => `<option value="${esc(c.name)}">`).join('');
+        });
+
+        function renderCats() {
+            const cats = ['SEMUA', ...new Set(allProducts.map(p => (p.category || 'LAIN').toUpperCase()))];
+            document.getElementById('cat-bar').innerHTML = cats.map(c => `
+                <button onclick="setCat('${esc(c)}')" class="px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest whitespace-nowrap ${c === category ? 'tab-active' : 'glass text-slate-500'}">${esc(c)}</button>`).join('');
+        }
+        function setCat(c) { category = c; renderCats(); renderProducts(); }
+
+        function renderProducts() {
+            const q = document.getElementById('search').value.trim().toLowerCase();
+            const list = allProducts.filter(p =>
+                (category === 'SEMUA' || (p.category || 'LAIN').toUpperCase() === category) &&
+                (!q || String(p.name).toLowerCase().includes(q) || String(p.sku || '').toLowerCase().includes(q)));
+            const grid = document.getElementById('productGrid');
+            if (!list.length) { grid.innerHTML = `<div class="col-span-full text-center py-20 label">Tiada Stok</div>`; return; }
+            grid.innerHTML = list.map(p => {
+                const inCart = cart.filter(c => c.id === p.id).reduce((a, c) => a + c.qty, 0);
+                const left = Number(p.stock || 0) - inCart;
+                return `
+                <div onclick="addToCart('${p.id}')" class="product-card ${left <= 0 ? 'out' : ''} p-3 glass rounded-[2rem] flex flex-col items-center text-center">
+                    <div class="w-full aspect-square rounded-[1.5rem] overflow-hidden mb-3 bg-white/5">
+                        <img src="${esc(p.image || placeholderImg(p.name))}" alt="" loading="lazy" class="w-full h-full object-cover">
+                    </div>
+                    <h3 class="font-black text-[9px] w-full truncate uppercase text-slate-300 tracking-tight">${esc(p.name)}</h3>
+                    <p class="text-emerald-500 font-black text-xs italic">${fmtRM(p.price)}</p>
+                    <p class="text-[7px] font-bold uppercase tracking-widest ${left <= 5 ? 'text-amber-500' : 'text-slate-600'}">${left <= 0 ? 'Habis' : `Baki ${left}`}</p>
+                </div>`;
+            }).join('');
+        }
+
+        function addToCart(id) {
+            const p = allProducts.find(x => x.id === id);
+            if (!p) return;
+            const line = cart.find(c => c.id === id && c.price === Number(p.price));
+            const used = cart.filter(c => c.id === id).reduce((a, c) => a + c.qty, 0);
+            if (used + 1 > Number(p.stock || 0)) return toast('Stok tidak mencukupi', 'warn');
+            if (line) line.qty++;
+            else cart.push({ id, name: p.name, price: Number(p.price), basePrice: Number(p.price), minPrice: Number(p.min_price || 0), qty: 1 });
+            updateUI();
+            toast(`${p.name} ditambah`);
+        }
+
+        function changeQty(i, d) {
+            const line = cart[i];
+            if (!line) return;
+            if (d < 0 && line.qty === 1) return voidLine(i);
+            const p = allProducts.find(x => x.id === line.id);
+            const used = cart.filter(c => c.id === line.id).reduce((a, c) => a + c.qty, 0);
+            if (d > 0 && used + 1 > Number(p?.stock || 0)) return toast('Stok tidak mencukupi', 'warn');
+            line.qty += d;
+            updateUI();
+        }
+
+        function voidLine(i) {
+            const line = cart[i];
+            if (!line) return;
+            const reason = prompt(`Void ${line.name}? Nyatakan sebab:`);
+            if (reason === null) return;
+            audit('VOID_ITEM', `${line.name} x${line.qty} (${fmtRM(line.price * line.qty)}) dibuang dari bakul. Sebab: ${reason || '-'}`, 'AMARAN', 'POS');
+            cart.splice(i, 1);
+            updateUI();
+        }
+
+        function editPrice(i) {
+            const line = cart[i];
+            const val = prompt(`Harga baru untuk ${line.name} (asal ${fmtRM(line.basePrice)}):`, line.price.toFixed(2));
+            if (val === null) return;
+            const n = Math.round(parseFloat(val) * 100) / 100;
+            if (!Number.isFinite(n) || n < 0) return alert('Harga tidak sah.');
+            if (line.minPrice && n < line.minPrice) {
+                audit('PANCUNG_HARGA', `Cubaan jual ${line.name} pada ${fmtRM(n)} (bawah harga minimum ${fmtRM(line.minPrice)}). DITOLAK.`, 'KRITIKAL', 'POS');
+                return alert(`Ditolak: bawah harga minimum ${fmtRM(line.minPrice)}. Direkod ke Guardian.`);
+            }
+            if (n < line.basePrice) audit('PANCUNG_HARGA', `${line.name} dijual ${fmtRM(n)} (asal ${fmtRM(line.basePrice)}).`, 'AMARAN', 'POS');
+            line.price = n;
+            updateUI();
+        }
+
+        const totalSen = () => cart.reduce((a, c) => a + toSen(c.price) * c.qty, 0);
+
+        function updateUI() {
+            const total = totalSen() / 100;
+            const count = cart.reduce((a, c) => a + c.qty, 0);
+            document.getElementById('cart-count').innerText = count;
+            document.getElementById('total-price').innerText = fmtRM(total);
+            document.getElementById('bar-total').innerText = fmtRM(total);
+            document.getElementById('pay-grand-total').innerText = fmtRM(total);
+            document.getElementById('cart-items').innerHTML = cart.length ? cart.map((c, i) => `
+                <div class="glass p-4 rounded-[1.5rem] flex items-center gap-3">
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-black uppercase truncate">${esc(c.name)}</p>
+                        <button onclick="editPrice(${i})" class="text-[10px] font-bold ${c.price < c.basePrice ? 'text-amber-500' : 'text-emerald-500'}">${fmtRM(c.price)} <i class="fas fa-pen text-[7px] opacity-50"></i></button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="changeQty(${i},-1)" class="w-8 h-8 glass rounded-xl text-xs">−</button>
+                        <span class="w-6 text-center text-xs font-black">${c.qty}</span>
+                        <button onclick="changeQty(${i},1)" class="w-8 h-8 glass rounded-xl text-xs">+</button>
+                    </div>
+                    <button onclick="voidLine(${i})" class="w-8 h-8 text-red-500/60"><i class="fas fa-trash text-xs"></i></button>
+                </div>`).join('') : `<p class="text-center label py-20">Bakul Kosong</p>`;
+            renderProducts();
+        }
+
+        function toggleCart(show) { document.getElementById('cart-overlay').style.transform = show ? 'translateY(0)' : 'translateY(100%)'; }
+
+        function setMethod(m) {
+            method = m;
+            document.querySelectorAll('.pay-opt').forEach(b => b.classList.toggle('active', b.dataset.m === m));
+            document.getElementById('keypad').style.display = m === 'Tunai' ? '' : 'none';
+            inputStr = m === 'Tunai' ? '' : String(totalSen());
+            updateChange();
+        }
+
+        function key(k) {
+            if (k === 'C') inputStr = '';
+            else if (k === 'EXACT') inputStr = String(totalSen());
+            else if (inputStr.length < 8) inputStr += k;
+            updateChange();
+        }
+
+        // input dalam sen (cth "1050" = RM10.50) — elak isu titik perpuluhan
+        const paidSen = () => parseInt(inputStr || '0', 10);
+        function updateChange() {
+            document.getElementById('pay-received').innerText = fmtRM(paidSen() / 100);
+            const ch = paidSen() - totalSen();
+            const el = document.getElementById('calc-change');
+            el.innerText = fmtRM(Math.max(0, ch) / 100);
+            el.className = `text-xl font-black italic ${ch < 0 ? 'text-red-500' : 'text-white'}`;
+        }
+
+        function showPayment() {
+            if (!cart.length) return toast('Bakul kosong', 'warn');
+            setMethod('Tunai');
+            document.getElementById('pay-modal').classList.add('active');
+        }
+        function closePayment() { document.getElementById('pay-modal').classList.remove('active'); }
+
+        async function finalCheckout() {
+            const total = totalSen();
+            if (!cart.length) return;
+            if (paidSen() < total) return alert('Jumlah diterima tidak mencukupi.');
+            const btn = document.getElementById('btnCheckout');
+            btn.disabled = true; btn.innerText = 'MEMPROSES...';
+
+            try {
+                // Semak stok terkini sebelum tolak (elak stok negatif)
+                const need = {};
+                cart.forEach(c => need[c.id] = (need[c.id] || 0) + c.qty);
+                for (const [id, q] of Object.entries(need)) {
+                    const s = await fs.getDoc(fs.doc(db, 'inventory', id));
+                    if (!s.exists() || Number(s.data().stock || 0) < q) throw new Error(`Stok tidak cukup: ${s.exists() ? s.data().name : id}`);
+                }
+
+                const invNo = await nextDocNo('POS');
+                const custName = document.getElementById('cust-name').value.trim().toUpperCase();
+                const sale = {
+                    invNo,
+                    items: cart.map(c => ({ id: c.id, name: c.name, price: c.price, qty: c.qty })),
+                    totalPrice: total / 100,
+                    paid: paidSen() / 100,
+                    change: (paidSen() - total) / 100,
+                    method,
+                    customer: { name: custName || 'WALK-IN' },
+                    staff: user.name,
+                    timestamp: fs.serverTimestamp()
+                };
+                await fs.addDoc(fs.collection(db, 'sales'), sale);
+                for (const [id, q] of Object.entries(need)) {
+                    await fs.updateDoc(fs.doc(db, 'inventory', id), { stock: fs.increment(-q), lastUpdated: fs.serverTimestamp() });
+                }
+                await fs.addDoc(fs.collection(db, 'accounting'), {
+                    desc: `JUALAN POS ${invNo}`, amount: total / 100, category: 'JUALAN', type: 'income',
+                    verifiedBy: user.name, ref: invNo, createdAt: fs.serverTimestamp()
+                });
+
+                showReceipt(sale);
+                cart = []; inputStr = '';
+                document.getElementById('cust-name').value = '';
+                updateUI(); closePayment(); toggleCart(false);
+            } catch (e) { alert('Gagal: ' + e.message); }
+            finally { btn.disabled = false; btn.innerText = 'Sahkan Jualan'; }
+        }
+
+        function showReceipt(s) {
+            const line = '-'.repeat(32);
+            document.getElementById('receipt-print').innerHTML = `
+                <p class="text-center font-black text-sm">KETICK OS</p>
+                <p class="text-center">${esc(s.invNo)}<br>${new Date().toLocaleString('ms-MY')}</p>
+                <p>${line}</p>
+                ${s.items.map(i => `<div class="flex justify-between"><span>${esc(i.name)} x${i.qty}</span><span>${(i.price * i.qty).toFixed(2)}</span></div>`).join('')}
+                <p>${line}</p>
+                <div class="flex justify-between font-black"><span>JUMLAH</span><span>${s.totalPrice.toFixed(2)}</span></div>
+                <div class="flex justify-between"><span>${esc(s.method)}</span><span>${s.paid.toFixed(2)}</span></div>
+                <div class="flex justify-between"><span>BAKI</span><span>${s.change.toFixed(2)}</span></div>
+                <p>${line}</p>
+                <p class="text-center">Pelanggan: ${esc(s.customer.name)}<br>Juruwang: ${esc(s.staff)}<br>Terima kasih!</p>`;
+            document.getElementById('receipt-modal').classList.add('active');
+        }
+        function closeReceipt() { document.getElementById('receipt-modal').classList.remove('active'); }
+
+        async function triggerPanic() {
+            if (!confirm('Hantar isyarat PANIC ke Guardian?')) return;
+            await audit('PANIC_BUTTON', `Butang panik ditekan di kaunter POS oleh ${user.name}.`, 'KRITIKAL', 'POS');
+            toast('Isyarat panik dihantar', 'err');
+        }
+
+        expose({ setCat, renderProducts, addToCart, changeQty, voidLine, editPrice, toggleCart, setMethod, key, showPayment, closePayment, finalCheckout, closeReceipt, triggerPanic });
+        updateUI();
+    </script>
+</body>
+</html>

@@ -277,8 +277,8 @@
                 const allowance = num(s.elaun ?? s.allowance);
                 const gross = basic + allowance;
                 // Kadar KWSP/PERKESO di sini anggaran sahaja — sahkan dengan kadar rasmi semasa
-                const kwsp = num(s.kwsp) || Math.round(gross * 0.11 * 100) / 100;
-                const socso = num(s.perkeso ?? s.socso);
+                const kwsp = Math.round(gross * 0.11 * 100) / 100;
+                const socso = num(s.perkeso_amt ?? s.perkeso ?? s.socso);
                 const deduct = kwsp + socso;
                 const net = gross - deduct;
                 const rm = (n) => 'RM ' + n.toLocaleString('ms-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

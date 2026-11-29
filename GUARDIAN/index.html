@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KETICK | Advanced Audit & Guardian</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="../core.css">
+    <style>
+        .risk-high { border-left: 4px solid #ef4444; background: linear-gradient(90deg, rgba(239,68,68,0.1) 0%, transparent 100%); }
+        .risk-medium { border-left: 4px solid #f59e0b; background: linear-gradient(90deg, rgba(245,158,11,0.1) 0%, transparent 100%); }
+        .risk-low { border-left: 4px solid #3b82f6; background: linear-gradient(90deg, rgba(59,130,246,0.1) 0%, transparent 100%); }
+        .g-tab.active { border-bottom: 2px solid #ef4444; color: #ef4444; opacity: 1; }
+        #alert-popup { transform: translateY(-140%); transition: transform 0.5s cubic-bezier(0.68,-0.55,0.265,1.55); }
+        #alert-popup.show { transform: translateY(0); }
+    </style>
+</head>
+<body class="p-4 pb-24 no-scrollbar">
+
+    <div id="alert-popup" class="fixed top-4 left-4 right-4 z-[100] glass p-4 rounded-[1.5rem] shadow-2xl flex items-center gap-4" style="border-color:rgba(239,68,68,.5);background:rgba(2,6,23,.95)">
+        <div class="w-10 h-10 bg-red-500 rounded-xl flex items-center justify-center animate-pulse shrink-0"><i class="fas fa-biohazard text-white"></i></div>
+        <div class="min-w-0"><p class="text-[9px] font-black uppercase text-red-500 tracking-widest">Amaran Kritikal</p><p id="alert-text" class="text-[11px] font-bold truncate">-</p></div>
+    </div>
+
+    <div class="flex justify-between items-start mb-6">
+        <div>
+            <h1 class="text-2xl font-black uppercase tracking-tighter italic">Guardian <span class="text-red-500">Audit</span></h1>
+            <p id="hq-display" class="label mt-1">HQ: KETICK OS</p>
+        </div>
+        <div class="text-right">
+            <p id="live-clock" class="text-sm font-black tabular-nums">--:--:--</p>
+            <button id="hq-edit" onclick="editHQ()" class="hidden label hover:text-white mt-1"><i class="fas fa-pen"></i> HQ</button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-3 mb-6">
+        <div class="glass p-4 rounded-[1.5rem]"><p class="label">Kritikal (24j)</p><p id="c-crit" class="text-xl font-black text-red-500 mt-1">0</p></div>
+        <div class="glass p-4 rounded-[1.5rem]"><p class="label">Amaran (24j)</p><p id="c-warn" class="text-xl font-black text-amber-500 mt-1">0</p></div>
+        <div class="glass p-4 rounded-[1.5rem]"><p class="label">Jumlah Log</p><p id="c-all" class="text-xl font-black mt-1">0</p></div>
+    </div>
+
+    <p class="label mb-3 px-1">Skor Risiko Staf (30 hari)</p>
+    <div id="risk-container" class="grid grid-cols-2 gap-3 mb-8"></div>
+
+    <div class="flex gap-5 mb-6 overflow-x-auto no-scrollbar text-[10px] font-black uppercase tracking-widest border-b border-white/5">
+        <button onclick="switchTab('SEMUA')" data-t="SEMUA" class="g-tab pb-3 text-slate-500 opacity-50 whitespace-nowrap">Semua</button>
+        <button onclick="switchTab('PINDAHAN_WANG')" data-t="PINDAHAN_WANG" class="g-tab pb-3 text-slate-500 opacity-50 whitespace-nowrap">Pindahan Wang</button>
+        <button onclick="switchTab('PANCUNG_HARGA')" data-t="PANCUNG_HARGA" class="g-tab pb-3 text-slate-500 opacity-50 whitespace-nowrap">Pancung Harga</button>
+        <button onclick="switchTab('VOID_ITEM')" data-t="VOID_ITEM" class="g-tab pb-3 text-slate-500 opacity-50 whitespace-nowrap">Void Abuse</button>
+        <button onclick="switchTab('LOGIN_SUSPICIOUS')" data-t="LOGIN_SUSPICIOUS" class="g-tab pb-3 text-slate-500 opacity-50 whitespace-nowrap">Akses Luar</button>
+        <button onclick="switchTab('DELETE_RECORD')" data-t="DELETE_RECORD" class="g-tab pb-3 text-slate-500 opacity-50 whitespace-nowrap">Padam Rekod</button>
+    </div>
+
+    <div id="log-container" class="space-y-3"></div>
+
+    <script type="module">
+        import { db, fs, tsDate, esc, requireAccess, getSysUser, expose } from '../core.js';
+        const me = requireAccess('GUARDIAN');
+
+        const POINTS = { KRITIKAL: 20, AMARAN: 5, INFO: 0 };
+        let logs = [], currentType = 'SEMUA', lastSeen = Date.now();
+
+        setInterval(() => document.getElementById('live-clock').innerText = new Date().toLocaleTimeString('ms-MY'), 1000);
+        if (me.role === 'owner') document.getElementById('hq-edit').classList.remove('hidden');
+
+        fs.onSnapshot(fs.doc(db, 'system_settings', 'hq_profile'), d => {
+            document.getElementById('hq-display').innerText = `HQ: ${d.exists() ? (d.data().nama_syarikat || 'KETICK OS') : 'KETICK OS'}`;
+        });
+
+        fs.onSnapshot(fs.query(fs.collection(db, 'audit_logs'), fs.orderBy('timestamp', 'desc')), snap => {
+            logs = snap.docs.map(d => ({ id: d.id, ...d.data(), _d: tsDate(d.data().timestamp) || new Date(0) }));
+            // Pop-up untuk log KRITIKAL baru sahaja
+            const fresh = logs.filter(l => l._d.getTime() > lastSeen && l.tahap === 'KRITIKAL');
+            if (fresh.length) showAlert(`${fresh[0].staf}: ${fresh[0].detail}`);
+            lastSeen = Math.max(lastSeen, ...logs.map(l => l._d.getTime()));
+            renderStats(); renderRisk(); renderLogs();
+        });
+
+        function showAlert(text) {
+            const el = document.getElementById('alert-popup');
+            document.getElementById('alert-text').innerText = text;
+            el.classList.add('show');
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+            setTimeout(() => el.classList.remove('show'), 5000);
+        }
+
+        function renderStats() {
+            const since = Date.now() - 86400000;
+            const recent = logs.filter(l => l._d.getTime() >= since);
+            document.getElementById('c-crit').innerText = recent.filter(l => l.tahap === 'KRITIKAL').length;
+            document.getElementById('c-warn').innerText = recent.filter(l => l.tahap === 'AMARAN').length;
+            document.getElementById('c-all').innerText = logs.length;
+        }
+
+        function renderRisk() {
+            const since = Date.now() - 30 * 86400000;
+            const scores = {};
+            logs.filter(l => l._d.getTime() >= since).forEach(l => {
+                const n = l.staf || 'UNKNOWN';
+                scores[n] = scores[n] || { score: 0, count: 0 };
+                scores[n].score += POINTS[l.tahap] ?? 0;
+                scores[n].count++;
+            });
+            const rows = Object.entries(scores).filter(([, d]) => d.score > 0).sort((a, b) => b[1].score - a[1].score).slice(0, 6);
+            document.getElementById('risk-container').innerHTML = rows.length ? rows.map(([name, d]) => {
+                const [color, label] = d.score >= 50 ? ['text-red-500', 'HIGH RISK'] : d.score >= 20 ? ['text-orange-500', 'SUSPICIOUS'] : ['text-blue-400', 'SAFE'];
+                return `<div class="p-5 glass rounded-[2rem]">
+                    <div class="flex justify-between items-center mb-2 gap-2"><h4 class="text-[10px] font-black uppercase truncate">${esc(name)}</h4><span class="text-[7px] font-black px-2 py-0.5 rounded-full bg-white/5 ${color} shrink-0">${label}</span></div>
+                    <div class="flex items-end gap-2"><p class="text-2xl font-black ${color}">${d.score}</p><p class="text-[7px] font-bold text-slate-600 uppercase mb-1 tracking-widest">pts • ${d.count} log</p></div>
+                </div>`;
+            }).join('') : `<p class="col-span-2 text-center label py-6"><i class="fas fa-shield-halved text-emerald-500 mr-1"></i> Tiada risiko dikesan</p>`;
+        }
+
+        function switchTab(t) { currentType = t; renderLogs(); }
+
+        function renderLogs() {
+            document.querySelectorAll('.g-tab').forEach(b => b.classList.toggle('active', b.dataset.t === currentType));
+            const rows = logs.filter(l => currentType === 'SEMUA' || l.aktiviti === currentType).slice(0, 50);
+            document.getElementById('log-container').innerHTML = rows.length ? rows.map(d => {
+                const cls = d.tahap === 'KRITIKAL' ? 'risk-high' : d.tahap === 'AMARAN' ? 'risk-medium' : 'risk-low';
+                return `<div class="${cls} glass p-4 rounded-[1.5rem] fade-up">
+                    <div class="flex justify-between items-start gap-3 mb-2">
+                        <p class="text-[10px] font-black uppercase">${esc(d.staf)} <span class="text-slate-500">• ${esc(d.peranan || '')}</span></p>
+                        <span class="text-[8px] font-bold text-slate-500 shrink-0">${d._d.toLocaleString('ms-MY', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300 leading-relaxed">${esc(d.detail)}</p>
+                    <p class="text-[7px] font-black uppercase tracking-widest text-slate-600 mt-2">${esc(d.aktiviti)}${d.sumber ? ' • ' + esc(d.sumber) : ''} • ${esc(d.tahap)}</p>
+                </div>`;
+            }).join('') : `<div class="text-center py-20 label">Tiada Log</div>`;
+        }
+
+        async function editHQ() {
+            const snap = await fs.getDoc(fs.doc(db, 'system_settings', 'hq_profile'));
+            const cur = snap.exists() ? snap.data().nama_syarikat : 'KETICK OS';
+            const name = (prompt('Nama syarikat (HQ):', cur) || '').trim().toUpperCase();
+            if (!name) return;
+            await fs.setDoc(fs.doc(db, 'system_settings', 'hq_profile'), { nama_syarikat: name, updatedBy: getSysUser().name, updatedAt: fs.serverTimestamp() }, { merge: true });
+        }
+
+        expose({ switchTab, editHQ });
+    </script>
+</body>
+</html>
