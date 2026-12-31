@@ -1,0 +1,68 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PLATFORM
+  OWNER
+  STAFF
+}
+
+enum Status {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  name      String
+  status    Status   @default(TRIAL)
+  expiresAt DateTime
+  seats     Int
+  createdAt DateTime @default(now())
+  users     User[]
+  events    Audit[]
+}
+
+model User {
+  id        String    @id @default(uuid())
+  tenantId  String?
+  tenant    Tenant?   @relation(fields: [tenantId], references: [id])
+  login     String    @unique
+  role      Role
+  hash      String
+  enabled   Boolean   @default(true)
+  sessions  Session[]
+  createdAt DateTime  @default(now())
+
+  @@index([tenantId])
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId])
+}
+
+model Audit {
+  id        String   @id @default(uuid())
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  actor     String
+  action    String
+  detail    String
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
