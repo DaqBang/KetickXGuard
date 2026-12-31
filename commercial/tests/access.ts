@@ -1,3 +1,4 @@
+import { localBrief } from "../api/brief";
 import { reset } from "../api/reset";
 import { TOTP } from "otpauth";
 import { strict as assert } from "node:assert";
@@ -341,6 +342,23 @@ async function main() {
   assert.equal((await call(other.cookie, read)).data.payroll.length, 0);
   console.log(
     "PASS attendance, leave, payslip privacy and duplicate payroll guard",
+  );
+  assert.equal(snapshot.data.tasks.stock, 1);
+  await action("brief", { consent: false }, 403);
+  const summary = await localBrief(
+    snapshot.data.tasks,
+    "ms",
+    "fixture",
+    async (url, init) => {
+      assert.equal(String(url), "http://127.0.0.1:11434/api/generate");
+      assert(!String(init?.body).includes(prefix));
+      assert(!String(init?.body).includes("Test01"));
+      return Response.json({ response: "Semak inventori" });
+    },
+  );
+  assert.equal(summary, "Semak inventori");
+  console.log(
+    "PASS automatic checks, explicit consent and mock local inference",
   );
   await call(second.cookie, {
     type: "revoke",

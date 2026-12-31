@@ -39,6 +39,9 @@ type Workspace = Personnel &
       expiresAt: string;
       net: number;
     }[];
+    tasks?: Record<string, number>;
+    ai?: boolean;
+    brief?: string;
     offline?: Offline;
     days?: Day[];
     alerts?: Alert[];
@@ -308,6 +311,8 @@ export default function Home() {
   if (owner) pages.push([<BookOpen />, t("Akaun", "Accounts")]);
   const hrPage = pages.length;
   if (!admin) pages.push([<Calendar />, "HR"]);
+  const autoPage = pages.length;
+  if (owner) pages.push([<RefreshCw />, t("Tindakan", "Actions")]);
   function form(
     type: string,
     fields: ReactNode,
@@ -527,6 +532,44 @@ export default function Home() {
         )}
         {!admin && page === hrPage && (
           <HR data={data} t={t} busy={busy} send={send} />
+        )}
+        {owner && page === autoPage && data.tasks && (
+          <section className="stack">
+            <h2>{t("Semakan automatik", "Automatic checks")}</h2>
+            {[
+              [t("Kes Guardian", "Guardian reviews"), "reviews", guardianPage],
+              [t("Susulan", "Follow-ups"), "callbacks", clientsPage],
+              [t("Tugasan perlu tindakan", "Jobs due"), "dueJobs", jobPage],
+              [t("Stok rendah", "Low stock"), "stock", stockPage],
+              [t("Permohonan cuti", "Leave requests"), "leave", hrPage],
+            ].map(([label, key, target]) => (
+              <button key={key} onClick={() => select(Number(target))}>
+                {label} · {data.tasks?.[key]}
+              </button>
+            ))}
+            {data.ai && (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    confirm(
+                      t(
+                        "Hantar lima bilangan tugas ke model tempatan?",
+                        "Send five task counts to the local model?",
+                      ),
+                    )
+                  )
+                    void send("brief", {
+                      consent: true,
+                      language: document.documentElement.lang,
+                    });
+                }}
+              >
+                {t("Jana ringkasan AI", "Generate AI summary")}
+              </button>
+            )}
+            {data.brief && <p>{data.brief}</p>}
+          </section>
         )}
         {owner && page === clientsPage && (
           <CRM

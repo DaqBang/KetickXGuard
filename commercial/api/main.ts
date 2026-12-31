@@ -1,3 +1,4 @@
+import { enabled, tasks, consent, localBrief } from "./brief";
 import { branches, createBranch, checkParent } from "./branches";
 import { hr, hrTypes, hrView } from "./hr";
 import { balances, books, post } from "./books";
@@ -59,10 +60,18 @@ function active(u: Actor) {
   )
     throw new ForbiddenException();
 }
-async function view(tx: Tx, u: Actor, sid: string) {
+async function view(
+  tx: Tx,
+  u: Actor,
+  sid: string,
+): Promise<
+  Record<string, unknown> & { tasks?: Awaited<ReturnType<typeof tasks>> }
+> {
   const base = {
     offline: u.tenantId ? offline(u) : undefined,
     ...(await branches(tx, u)),
+    tasks: u.role === "OWNER" ? await tasks(tx, u) : undefined,
+    ai: enabled && u.role === "OWNER",
     ...(await retailView(tx, u)),
     ...(await hrView(tx, u)),
     ...(await balances(tx, u)),
@@ -121,7 +130,7 @@ class Access {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @Body() b: Record<string, unknown>,
-  ) {
+  ): Promise<object> {
     res.setHeader("Cache-Control", "no-store");
     if (req.headers.origin !== origin || !req.is("application/json"))
       throw new ForbiddenException();
@@ -175,7 +184,7 @@ class Access {
       }
     }
     try {
-      return await db.$transaction(
+      const result = await db.$transaction(
         async (tx) => {
           const session = await tx.session.findUnique({
             where: { id: sid },
@@ -198,7 +207,10 @@ class Access {
             const output = await crm(tx, u, b);
             return { ...(await view(tx, u, sid)), ...output };
           }
-          if (b.type === "revoke") {
+          if (b.type === "brief") {
+            await consent(tx, u, b);
+            rate("brief:" + u.id);
+          } else if (b.type === "revoke") {
             const sessions = await tx.session.findMany({
               where: { userId: u.id },
             });
@@ -226,6 +238,12 @@ class Access {
         },
         { isolationLevel: "Serializable" },
       );
+      if (b.type === "brief" && result.tasks)
+        return {
+          ...result,
+          brief: await localBrief(result.tasks, String(b.language)),
+        };
+      return result;
     } catch (e) {
       if (e instanceof HttpException) throw e;
       throw new ConflictException();
