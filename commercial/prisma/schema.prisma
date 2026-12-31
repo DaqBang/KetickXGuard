@@ -217,6 +217,7 @@ model Payment {
 }
 
 model Job {
+  approvedAt DateTime?
   tenantId   String
   id         String
   documentId String

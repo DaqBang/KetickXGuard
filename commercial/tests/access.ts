@@ -272,6 +272,13 @@ async function main() {
   console.log(
     "PASS 30-minute reversal alert, cashier variance and review lock",
   );
+  assert.equal(snapshot.data.days.length, 7);
+  assert.equal(snapshot.data.days[6].net, 0);
+  assert.equal(snapshot.data.days[6].count, 3);
+  await task("approve", { id: jobId }, 403);
+  await action("approve", { id: jobId });
+  await action("approve", { id: jobId }, 400);
+  console.log("PASS net register reconciliation and owner-only approval");
   await call(second.cookie, {
     type: "revoke",
     actor: prefix + "a",

@@ -1,4 +1,5 @@
 "use client";
+import { Overview, type Day } from "./overview";
 import { Guardian, type Alert } from "./guardian";
 import { ShieldCheck } from "lucide-react";
 import { Jobs, type Job } from "./jobs";
@@ -22,6 +23,7 @@ import {
 import { Frame, Filter, brand, useDisplay } from "./ui";
 type Account = { login: string; role: string; enabled: boolean };
 type Workspace = RetailData & {
+  days?: Day[];
   alerts?: Alert[];
   jobs?: Job[];
   link?: string;
@@ -380,6 +382,33 @@ export default function Home() {
         )}
         {!admin && page === retailPage && (
           <Retail t={t} data={data} busy={busy} send={send} />
+        )}
+        {owner && page === 0 && data.days && (
+          <Overview
+            days={data.days}
+            jobs={data.jobs || []}
+            products={data.products}
+            documents={data.documents || []}
+            alerts={data.alerts || []}
+            send={send}
+            busy={busy}
+            t={t}
+            go={(tab) => {
+              search("");
+              select(
+                (
+                  {
+                    pos: retailPage,
+                    docs: documentsPage,
+                    stock: stockPage,
+                    jobs: jobPage,
+                    guard: guardianPage,
+                    crm: clientsPage,
+                  } as Record<string, number>
+                )[tab],
+              );
+            }}
+          />
         )}
         {page === 0 && (
           <div className="columns">

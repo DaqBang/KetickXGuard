@@ -246,3 +246,54 @@ label {
     padding: 0;
   }
 }
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.metrics button {
+  display: grid;
+  text-align: left;
+  justify-content: start;
+  padding: 20px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.metrics strong {
+  font-size: clamp(19px, 2vw, 28px);
+  letter-spacing: -0.03em;
+}
+.trend {
+  display: grid;
+  grid-template-columns: 48px 1fr minmax(88px, auto);
+  gap: 10px;
+  align-items: center;
+}
+.trend b {
+  text-align: right;
+  font-size: 14px;
+}
+.trend div,
+.trend i {
+  display: block;
+  height: 12px;
+  background: var(--bg);
+  border-radius: 4px;
+}
+@media (max-width: 1100px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .metrics button {
+    padding: 12px;
+  }
+}
+@media (min-width: 761px) {
+  aside {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow: auto;
+  }
+}

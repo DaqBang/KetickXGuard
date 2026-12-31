@@ -3,6 +3,7 @@ import { money } from "./ui";
 import { type DocumentProps, useAction } from "./documents";
 import type { RetailData } from "./retail";
 export type Job = {
+  approvedAt?: string;
   id: string;
   documentId: string;
   technician: string;
