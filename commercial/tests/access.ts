@@ -168,6 +168,44 @@ async function main() {
   console.log(
     "PASS PO, partial receipt, duplicate serial, transfer, physical count and serial reversal",
   );
+  const documentId = crypto.randomUUID();
+  const invoice = (
+    await action("quote", {
+      key: documentId,
+      name: "Shop",
+      contact: "Test01",
+      description: "Install",
+      amount: 75000,
+    })
+  ).data.documents[0];
+  const payKey = crypto.randomUUID();
+  const deposit = { key: payKey, documentId, method: "BANK", amount: 25000 };
+  await action("payment", deposit);
+  assert.equal(
+    (await action("payment", deposit)).data.documents[0].paid,
+    25000,
+  );
+  assert.equal(
+    (await action("invoice", { documentId })).data.documents[0].number,
+    invoice.number,
+  );
+  await action("invoice", { documentId }, 400);
+  await action("payment", { documentId, method: "BANK", amount: 50001 }, 400);
+  await action("payment", { documentId, method: "QR", amount: 50000 });
+  assert.equal(
+    (await action("credit", { documentId, original: payKey, reason: "cancel" }))
+      .data.documents[0].paid,
+    50000,
+  );
+  await action(
+    "credit",
+    { documentId, original: payKey, reason: "duplicate" },
+    409,
+  );
+  assert.equal((await call(other.cookie, read)).data.documents.length, 0);
+  console.log(
+    "PASS quote, invoice, deposit replay, overpayment guard and reversal",
+  );
   await call(second.cookie, {
     type: "revoke",
     actor: prefix + "a",

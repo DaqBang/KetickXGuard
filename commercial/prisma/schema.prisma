@@ -21,6 +21,7 @@ enum Status {
 }
 
 model Tenant {
+  clients    Client[]
   items      Product[]
   shifts     Shift[]
   operations Operation[]
@@ -165,4 +166,48 @@ model Serial {
 
   @@id([tenantId, serial])
   @@index([tenantId, sku, location])
+}
+
+model Client {
+  tenantId  String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  id        String     @default(uuid())
+  name      String
+  contact   String
+  followUp  String?
+  documents Document[]
+
+  @@id([tenantId, id])
+  @@unique([tenantId, contact])
+}
+
+model Document {
+  tenantId    String
+  id          String
+  clientId    String
+  client      Client    @relation(fields: [tenantId, clientId], references: [tenantId, id])
+  number      Int       @unique @default(autoincrement())
+  description String
+  amount      Int
+  paid        Int       @default(0)
+  invoiced    DateTime?
+  createdAt   DateTime  @default(now())
+  payments    Payment[]
+
+  @@id([tenantId, id])
+}
+
+model Payment {
+  tenantId   String
+  id         String
+  documentId String
+  document   Document @relation(fields: [tenantId, documentId], references: [tenantId, id])
+  amount     Int
+  method     String
+  actor      String
+  original   String?
+  createdAt  DateTime @default(now())
+
+  @@id([tenantId, id])
+  @@unique([tenantId, original])
 }

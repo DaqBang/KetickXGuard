@@ -1,3 +1,4 @@
+import { docs, docView, documents } from "./documents";
 import { stock, stockTypes } from "./stock";
 import { retail, retailTypes, retailView } from "./retail";
 import { security, verify } from "./factor";
@@ -52,6 +53,7 @@ function active(u: Actor) {
 async function view(tx: Tx, u: Actor, sid: string) {
   const base = {
     ...(await retailView(tx, u)),
+    ...(await docView(tx, u)),
     mfa: !!u.factor,
     role: u.role,
     login: u.login,
@@ -186,6 +188,7 @@ class Access {
           } else if (retailTypes.includes(String(b.type)))
             await retail(tx, u, b);
           else if (stockTypes.includes(String(b.type))) await stock(tx, u, b);
+          else if (docs.includes(String(b.type))) await documents(tx, u, b);
           else if (b.type !== "read") await manage(tx, u, b);
           return view(tx, u, sid);
         },

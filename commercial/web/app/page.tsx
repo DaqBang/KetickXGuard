@@ -1,4 +1,6 @@
 "use client";
+import { Documents, type Doc } from "./documents";
+import { FileText } from "lucide-react";
 import { Stock } from "./stock";
 import { Boxes } from "lucide-react";
 import { Retail, type RetailData } from "./retail";
@@ -14,6 +16,7 @@ import {
 import { Frame, Filter, brand, useDisplay } from "./ui";
 type Account = { login: string; role: string; enabled: boolean };
 type Workspace = RetailData & {
+  documents?: Doc[];
   mfa: boolean;
   secret?: string;
   recovery?: string;
@@ -191,6 +194,8 @@ export default function Home() {
   if (!admin) pages.push([<ShoppingCart />, "POS"]);
   const stockPage = pages.length;
   if (owner) pages.push([<Boxes />, t("Stok", "Inventory")]);
+  const documentsPage = pages.length;
+  if (owner) pages.push([<FileText />, t("Dokumen", "Documents")]);
   function form(
     type: string,
     fields: ReactNode,
@@ -317,6 +322,15 @@ export default function Home() {
             {t("Muat semula", "Refresh")}
           </button>
         </div>
+        {owner && page === documentsPage && (
+          <Documents
+            documents={data.documents || []}
+            t={t}
+            busy={busy}
+            company={data.company}
+            send={send}
+          />
+        )}
         {owner && page === stockPage && (
           <Stock data={data} t={t} busy={busy} send={send} />
         )}
