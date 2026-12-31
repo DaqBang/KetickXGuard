@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["api/**/*.ts", "tests/**/*.ts", "prisma.config.ts"]
+  "include": ["api/**/*.ts", "tests/**/*.ts", "e2e/**/*.ts", "playwright.config.ts", "prisma.config.ts"]
 }

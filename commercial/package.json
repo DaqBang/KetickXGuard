@@ -20,6 +20,7 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
@@ -38,7 +39,8 @@
     "bootstrap": "node --import tsx api/bootstrap.ts",
     "test": "node --import tsx tests/sandbox.ts && node --import tsx tests/access.ts && node --import tsx tests/concurrency.ts",
     "recover": "node --import tsx api/recover.ts",
-    "sandbox": "node --import tsx api/sandbox.ts"
+    "sandbox": "node --import tsx api/sandbox.ts",
+    "e2e": "playwright test"
   },
   "overrides": {
     "effect": "3.22.6",
