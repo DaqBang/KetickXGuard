@@ -1,4 +1,6 @@
 "use client";
+import { Guardian, type Alert } from "./guardian";
+import { ShieldCheck } from "lucide-react";
 import { Jobs, type Job } from "./jobs";
 import { Wrench } from "lucide-react";
 import { CRM } from "./crm";
@@ -20,6 +22,7 @@ import {
 import { Frame, Filter, brand, useDisplay } from "./ui";
 type Account = { login: string; role: string; enabled: boolean };
 type Workspace = RetailData & {
+  alerts?: Alert[];
   jobs?: Job[];
   link?: string;
   shared?: string;
@@ -207,6 +210,12 @@ export default function Home() {
   if (owner) pages.push([<Contact />, "CRM"]);
   const jobPage = pages.length;
   if (!admin) pages.push([<Wrench />, t("Servis", "Service")]);
+  const guardianPage = pages.length;
+  if (owner)
+    pages.push([
+      <ShieldCheck />,
+      "Guardian · " + data.alerts?.filter((a) => !a.result).length,
+    ]);
   function form(
     type: string,
     fields: ReactNode,
@@ -343,6 +352,9 @@ export default function Home() {
             busy={busy}
             send={send}
           />
+        )}
+        {owner && page === guardianPage && (
+          <Guardian alerts={data.alerts || []} t={t} busy={busy} send={send} />
         )}
         {owner && page === clientsPage && (
           <CRM

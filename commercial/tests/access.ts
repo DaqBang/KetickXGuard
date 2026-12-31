@@ -256,6 +256,22 @@ async function main() {
   console.log(
     "PASS assignment, stock issue, evidence, warranty, tenant and stage restrictions",
   );
+  const snapshot = await call(retailOwner.cookie, read);
+  const alert = snapshot.data.alerts.find(
+    (e: { rule: string }) => e.rule === "repeated",
+  );
+  assert.equal(alert.count, 3);
+  assert.equal(finished.data.alerts, undefined);
+  await action("review", { id: alert.operationId, result: "checked" });
+  await action("review", { id: alert.operationId, result: "again" }, 400);
+  await action("close", { shiftId: secondShift, counted: 100 });
+  assert.equal(
+    (await call(retailOwner.cookie, read)).data.alerts[0].value,
+    100,
+  );
+  console.log(
+    "PASS 30-minute reversal alert, cashier variance and review lock",
+  );
   await call(second.cookie, {
     type: "revoke",
     actor: prefix + "a",

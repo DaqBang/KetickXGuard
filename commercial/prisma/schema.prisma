@@ -108,6 +108,7 @@ model Shift {
 }
 
 model Operation {
+  alert     Alert?
   id        String
   tenantId  String
   tenant    Tenant     @relation(fields: [tenantId], references: [id])
@@ -230,4 +231,20 @@ model Job {
 
   @@id([tenantId, id])
   @@unique([tenantId, documentId])
+}
+
+model Alert {
+  tenantId    String
+  operationId String
+  operation   Operation @relation(fields: [tenantId, operationId], references: [tenantId, id])
+  rule        String
+  value       Int
+  count       Int
+  createdAt   DateTime  @default(now())
+  result      String?
+  reviewedBy  String?
+  reviewedAt  DateTime?
+
+  @@id([tenantId, operationId])
+  @@index([tenantId, createdAt])
 }
