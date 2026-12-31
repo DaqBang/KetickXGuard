@@ -1,4 +1,5 @@
 "use client";
+import { Scan } from "./scan";
 import { useRef, useState, type FormEvent } from "react";
 import { money, Filter, type T } from "./ui";
 type Product = {
@@ -51,6 +52,7 @@ function sen(v: FormDataEntryValue | null) {
   return Math.round(Number(v) * 100);
 }
 export function Retail({ data, busy, send, t }: Props) {
+  const [roll, width] = useState("80");
   const owner = data.role === "OWNER",
     products = data.products || [],
     receipts = data.receipts || [];
@@ -107,7 +109,16 @@ export function Retail({ data, busy, send, t }: Props) {
   const bill = (r: Receipt) => money(r.cash + r.card + r.qr);
   if (print)
     return (
-      <section className="stack receipt">
+      <section className={"stack receipt paper" + roll}>
+        <select
+          aria-label="Paper"
+          value={roll}
+          onChange={(e) => width(e.target.value)}
+        >
+          <option value="58">58 mm</option>
+          <option value="80">80 mm</option>
+          <option value="A4">A4</option>
+        </select>
         <h2>{data.company}</h2>
         <b>
           {print.kind.toUpperCase()} · {print.id}
@@ -149,6 +160,21 @@ export function Retail({ data, busy, send, t }: Props) {
         <section className="stack">
           <h2>{t("Katalog", "Catalog")}</h2>
           <Filter t={t} value={q} change={search} />
+          <Scan
+            t={t}
+            select={(sku) => {
+              const p = products.find((x) => x.sku === sku);
+              if (
+                !p ||
+                !shift ||
+                busy ||
+                p.stock <= (cart.find((l) => l.sku === sku)?.qty || 0)
+              )
+                return false;
+              add(p);
+              return true;
+            }}
+          />
           {products
             .filter((p) =>
               (p.sku + " " + p.name).toLowerCase().includes(q.toLowerCase()),

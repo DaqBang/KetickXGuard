@@ -297,3 +297,57 @@ label {
     overflow: auto;
   }
 }
+@media print {
+  .receipt select,
+  .shell:has(.receipt) .notice,
+  .shell:has(.receipt) main > .stack > section:not(.receipt) {
+    display: none !important;
+  }
+  .shell:has(.receipt) main {
+    padding: 0;
+    margin: 0;
+  }
+  .paper58,
+  .paper80 {
+    font: 11px/1.35 monospace;
+    gap: 5px;
+  }
+  .paper58 {
+    max-width: 48mm;
+  }
+  .paper80 {
+    max-width: 71mm;
+  }
+  .paper58 .line,
+  .paper80 .line {
+    padding: 4px 0;
+  }
+  .paper58 small,
+  .paper80 small {
+    font-size: 10px;
+    color: #111;
+  }
+}
+@media (max-width: 760px) {
+  input,
+  select {
+    font-size: 16px;
+  }
+  details summary {
+    min-height: 42px;
+    padding-block: 9px;
+  }
+  .line > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  aside nav {
+    scroll-snap-type: x proximity;
+  }
+  aside nav button {
+    scroll-snap-align: start;
+  }
+}
+summary {
+  cursor: pointer;
+}
