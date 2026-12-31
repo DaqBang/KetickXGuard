@@ -20,3 +20,11 @@ Gunakan database sementara yang berasingan. Selepas migrasi, jalankan API dengan
 ## Batasan
 
 Aplikasi ini belum dilancarkan. Had percubaan dalam memori satu proses, lesen manual, tiada kutipan automatik. MFA pilihan. Jangan dedahkan kepada umum sehingga pengujian keselamatan, pemulihan, pemantauan dan konfigurasi HTTPS lengkap. Tetapkan ORIGIN kepada origin HTTPS tepat apabila menggunakan reverse proxy. Tiada sesi atau data dikongsi dengan SQLite. Rujuk bukti fasa dalam PR.
+
+## Fasa 16 • MyInvois
+
+Penyambung ini khusus untuk operator ujian dengan fail UBL JSON atau XML yang telah disediakan dan disemak berasingan. Tiada penjanaan UBL, tandatangan, pengesahan akhir, potongan wajib atau pengiraan cukai automatik. Tiada pautan ke akaun produksi.
+
+Gunakan `npm run sandbox -- fail-ujian.json INV001` untuk semakan format awal tanpa rangkaian. Ujian kontrak simulasi ialah `node --import tsx tests/sandbox.ts`. Jika operator dibenarkan membuat ujian sebenar, tetapkan MYINVOIS_SANDBOX_ID dan MYINVOIS_SANDBOX_SECRET dalam persekitaran proses yang dilindungi. Pilihan eksplisit `--submit-sandbox` di hujung arahan akan menghantar dokumen ujian ke sistem luar. Status PENDING memerlukan semakan lanjut. Semak status sebelum percubaan semula.
+
+Rujukan [persekitaran](https://sdk.myinvois.hasil.gov.my/faq/), [log masuk ERP](https://sdk.myinvois.hasil.gov.my/api/07-login-as-taxpayer-system/) dan [penghantaran](https://sdk.myinvois.hasil.gov.my/einvoicingapi/02-submit-documents/).
