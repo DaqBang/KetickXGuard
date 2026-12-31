@@ -1,3 +1,5 @@
+> **Pelan komersial** · [Audit dan roadmap 20 fasa](docs/ROADMAP.md). Panduan di bawah khusus untuk pilot SQLite.
+
 # KetickXGuard | Retail dan servis
 
 **Versi pilot pelayan.** Gunakan data ujian dahulu. Node.js 24, satu proses, tanpa npm install.
