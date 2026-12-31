@@ -41,7 +41,11 @@ function launch(name, args, env) {
     if (!stopping) {
       console.error(name + " exited unexpectedly");
       shutdown(1);
-    } else if (code && !signal) process.exitCode = 1;
+    } else {
+      // Next exits with 128 + SIGTERM (143) after its shutdown handler.
+      const expected = signal === "SIGTERM" || code === 0 || (name === "Web" && code === 143);
+      if (!expected) process.exitCode = 1;
+    }
     if (!children.size) clearTimeout(deadline);
   });
 }
