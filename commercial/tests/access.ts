@@ -372,6 +372,7 @@ async function main() {
     call(admin.cookie, { actor: prefix + "platform", type, ...fields }, status);
   const fields = {
     name: prefix + "pilot",
+    branchLimit: 1,
     seats: 2,
     days: 14,
     status: "TRIAL",
@@ -409,7 +410,26 @@ async function main() {
   await operate("disable", prefix + "cashier");
   await call(cashier.cookie, read, 401);
   await operate("enable", prefix + "cashier");
+  const branch = {
+    type: "branch",
+    actor: fields.login,
+    name: "Location A",
+    login: prefix + "branch",
+    password,
+  };
+  const group = await call(manager.cookie, branch);
+  assert.equal(group.data.branches.length, 2);
+  const local = await login("branch");
+  assert.equal(local.data.branches, undefined);
+  assert.equal(local.data.users.length, 1);
+  await call(manager.cookie, { ...branch, login: prefix + "branch2" }, 409);
+  await call(local.cookie, { ...branch, actor: branch.login }, 403);
   await platform("suspend", { id: tenant.id });
+  await call(local.cookie, read, 401);
+  await call("", { type: "login", login: branch.login, password }, 403);
+  console.log(
+    "PASS branch isolation, cap, parent suspension and consolidated scope",
+  );
   await call(manager.cookie, read, 401);
   await call("", { type: "login", login: fields.login, password }, 403);
   await platform("license", {

@@ -1,3 +1,4 @@
+import { branches, createBranch, checkParent } from "./branches";
 import { hr, hrTypes, hrView } from "./hr";
 import { balances, books, post } from "./books";
 import { offline } from "./factor";
@@ -38,7 +39,7 @@ const cookie = {
 };
 const attempts = new Map<string, { until: number; count: number }>();
 let running = 0;
-type Actor = User & { tenant: Tenant | null };
+type Actor = User & { tenant: (Tenant & { parent?: Tenant | null }) | null };
 function rate(login: string) {
   const now = Date.now();
   for (const [name, c] of attempts) if (c.until <= now) attempts.delete(name);
@@ -48,6 +49,7 @@ function rate(login: string) {
   attempts.set(login, attempt);
 }
 function active(u: Actor) {
+  checkParent(u.tenant);
   if (!u.enabled) throw new UnauthorizedException();
   if (
     u.role !== "PLATFORM" &&
@@ -60,6 +62,7 @@ function active(u: Actor) {
 async function view(tx: Tx, u: Actor, sid: string) {
   const base = {
     offline: u.tenantId ? offline(u) : undefined,
+    ...(await branches(tx, u)),
     ...(await retailView(tx, u)),
     ...(await hrView(tx, u)),
     ...(await balances(tx, u)),
@@ -139,7 +142,7 @@ class Access {
       try {
         const u = await db.user.findUnique({
           where: { login },
-          include: { tenant: true },
+          include: { tenant: { include: { parent: true } } },
         });
         if (!(await matches(b.password, u?.hash)) || !u)
           throw new UnauthorizedException();
@@ -150,7 +153,7 @@ class Access {
         const data = await db.$transaction(async (tx) => {
           const current = await tx.user.findUniqueOrThrow({
             where: { id: u.id },
-            include: { tenant: true },
+            include: { tenant: { include: { parent: true } } },
           });
           active(current);
           if (current.hash !== u.hash) throw new UnauthorizedException();
@@ -176,7 +179,9 @@ class Access {
         async (tx) => {
           const session = await tx.session.findUnique({
             where: { id: sid },
-            include: { user: { include: { tenant: true } } },
+            include: {
+              user: { include: { tenant: { include: { parent: true } } } },
+            },
           });
           if (!session || session.expiresAt <= new Date())
             throw new UnauthorizedException();
@@ -207,6 +212,7 @@ class Access {
             await retail(tx, u, b);
           else if (stockTypes.includes(String(b.type))) await stock(tx, u, b);
           else if (hrTypes.includes(String(b.type))) await hr(tx, u, b);
+          else if (b.type === "branch") await createBranch(tx, u, b);
           else if (b.type === "review") await review(tx, u, b);
           else if (b.type === "journal" || b.type === "seal")
             await books(tx, u, b);

@@ -1,3 +1,4 @@
+import { checkParent } from "./branches";
 import { ForbiddenException } from "@nestjs/common";
 import { random, digest, db, audit, Tx, valid } from "./db";
 import type { User } from "../generated/client";
@@ -34,7 +35,7 @@ export async function portal(token: unknown) {
   const client = await db.client.findUnique({
     where: { portalHash: digest(token) },
     include: {
-      tenant: true,
+      tenant: { include: { parent: true } },
       documents: {
         orderBy: { createdAt: "desc" },
         select: {
@@ -55,6 +56,7 @@ export async function portal(token: unknown) {
     client.tenant.expiresAt <= new Date()
   )
     throw new ForbiddenException();
+  checkParent(client.tenant);
   return {
     company: client.tenant.name,
     customer: client.name,

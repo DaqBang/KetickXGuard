@@ -21,23 +21,29 @@ enum Status {
 }
 
 model Tenant {
-  attendance Attendance[]
-  leave      Leave[]
-  payroll    Payroll[]
-  journal    Journal[]
-  closings   Closing[]
-  clients    Client[]
-  items      Product[]
-  shifts     Shift[]
-  operations Operation[]
-  id         String       @id @default(uuid())
-  name       String
-  status     Status       @default(TRIAL)
-  expiresAt  DateTime
-  seats      Int
-  createdAt  DateTime     @default(now())
-  users      User[]
-  events     Audit[]
+  parentId    String?
+  parent      Tenant?      @relation("Branches", fields: [parentId], references: [id], onDelete: Restrict)
+  branches    Tenant[]     @relation("Branches")
+  branchLimit Int          @default(0)
+  attendance  Attendance[]
+  leave       Leave[]
+  payroll     Payroll[]
+  journal     Journal[]
+  closings    Closing[]
+  clients     Client[]
+  items       Product[]
+  shifts      Shift[]
+  operations  Operation[]
+  id          String       @id @default(uuid())
+  name        String
+  status      Status       @default(TRIAL)
+  expiresAt   DateTime
+  seats       Int
+  createdAt   DateTime     @default(now())
+  users       User[]
+  events      Audit[]
+
+  @@index([parentId])
 }
 
 model User {

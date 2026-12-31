@@ -31,6 +31,14 @@ type Account = { login: string; role: string; enabled: boolean };
 type Workspace = Personnel &
   RetailData &
   LedgerData & {
+    limit?: number;
+    branches?: {
+      id: string;
+      name: string;
+      status: string;
+      expiresAt: string;
+      net: number;
+    }[];
     offline?: Offline;
     days?: Day[];
     alerts?: Alert[];
@@ -47,6 +55,8 @@ type Workspace = Personnel &
       status: string;
       expiresAt: string;
       seats: number;
+      branchLimit: number;
+      parentId?: string;
       _count: { users: number };
     }[];
     login: string;
@@ -326,7 +336,12 @@ export default function Home() {
       </form>
     );
   }
-  function licenseFields(seats = 3, status = "TRIAL") {
+  function licenseFields(
+    seats = 3,
+    status = "TRIAL",
+    limit = 0,
+    parent?: string,
+  ) {
     return (
       <>
         <label>
@@ -340,7 +355,7 @@ export default function Home() {
           </select>
         </label>
         <label>
-          {t("Had pengguna", "User limit")}
+          {t("Had pengguna setiap lokasi", "Users per location")}
           <input
             name="seats"
             type="number"
@@ -349,6 +364,24 @@ export default function Home() {
             defaultValue={seats}
             required
           />
+        </label>
+        <label>
+          {parent ? (
+            <small>
+              {t("Cawangan kepada", "Branch of")} {parent}
+            </small>
+          ) : (
+            <>
+              {t("Had cawangan tambahan", "Additional branch limit")}
+              <input
+                name="branchLimit"
+                type="number"
+                min="0"
+                max="50"
+                defaultValue={limit}
+              />
+            </>
+          )}
         </label>
         <label>
           {t(
@@ -553,6 +586,46 @@ export default function Home() {
             }}
           />
         )}
+        {page === 0 && data.branches && (
+          <section className="stack">
+            <h2>
+              {t(
+                "Jualan bersih hari ini mengikut lokasi",
+                "Today's net sales by location",
+              )}
+            </h2>
+            {data.branches.map((c) => (
+              <div key={c.id} className="line">
+                {c.name} ·{" "}
+                {c.status !== "SUSPENDED" &&
+                Date.parse(c.expiresAt) <= Date.now()
+                  ? "EXPIRED"
+                  : c.status}
+                <b>{money(c.net)}</b>
+              </div>
+            ))}
+            <div className="line">
+              {t("Jumlah kumpulan", "Group total")}
+              <b>{money(data.branches.reduce((s, c) => s + c.net, 0))}</b>
+            </div>
+            {data.branches.length <= (data.limit || 0) && (
+              <details>
+                <summary>{t("Tambah cawangan", "Add branch")}</summary>
+                {form(
+                  "branch",
+                  <>
+                    <label>
+                      {t("Nama lokasi", "Location name")}
+                      <input required name="name" maxLength={100} />
+                    </label>
+                    {loginFields}
+                  </>,
+                  t("Daftar cawangan", "Register branch"),
+                )}
+              </details>
+            )}
+          </section>
+        )}
         {page === 0 && (
           <div className="columns">
             <section className="stack">
@@ -707,7 +780,12 @@ export default function Home() {
                       <summary>{t("Ubah lesen", "Change license")}</summary>
                       {form(
                         "license",
-                        licenseFields(c.seats, c.status),
+                        licenseFields(
+                          c.seats,
+                          c.status,
+                          c.branchLimit,
+                          c.parentId,
+                        ),
                         t("Tetapkan tempoh", "Set term"),
                         { id: c.id },
                       )}

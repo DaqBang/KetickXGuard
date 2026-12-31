@@ -8,8 +8,15 @@ function license(b: Payload) {
   valid(Number.isInteger(seats) && seats >= 1 && seats <= 1000);
   valid(Number.isInteger(days) && days >= 1 && days <= 3660);
   const status = b.status;
+  const branchLimit =
+    b.branchLimit === undefined ? undefined : Number(b.branchLimit);
+  valid(
+    branchLimit === undefined ||
+      (Number.isInteger(branchLimit) && branchLimit >= 0 && branchLimit <= 50),
+  );
   valid(status === "TRIAL" || status === "ACTIVE");
   return {
+    branchLimit,
     seats,
     status,
     expiresAt: new Date(Date.now() + days * 86400000),
@@ -45,10 +52,20 @@ export async function manage(tx: Tx, u: User, b: Payload) {
           where: { id: tenantId },
           data: { status: "SUSPENDED" },
         });
-        await tx.session.deleteMany({ where: { user: { tenantId } } });
+        await tx.session.deleteMany({
+          where: {
+            user: { OR: [{ tenantId }, { tenant: { parentId: tenantId } }] },
+          },
+        });
         await audit(tx, u.login, tenantId, "SUSPEND", "");
       } else {
         const data = license(b);
+        if (
+          data.branchLimit !== undefined &&
+          (await tx.tenant.count({ where: { parentId: tenantId } })) >
+            data.branchLimit
+        )
+          throw new ConflictException();
         if (
           (await tx.user.count({ where: { tenantId, enabled: true } })) >
           data.seats
