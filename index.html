@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#020617">
-    <title>KETICK OS | Next-Gen ERP</title>
+    <meta name="theme-color" content="#1b2421">
+    <title>KetickXGuard · Lokal v6</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icon.svg">
@@ -13,20 +13,20 @@
     <link rel="stylesheet" href="core.css">
     <style>
         .is-fullscreen header, .is-fullscreen #dashboard-view, .is-fullscreen .mobile-nav { display: none !important; }
-        .is-fullscreen #app-frame { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; border: none; z-index: 40; background: #020617; }
+        .is-fullscreen #app-frame { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; border: none; z-index: 40; background: #1b2421; }
         .is-fullscreen #floating-back { display: flex; }
 
-        #security-overlay { position: fixed; inset: 0; z-index: 9999; background: #020617; display: flex; align-items: center; justify-content: center; transition: opacity 0.5s; }
+        #security-overlay { position: fixed; inset: 0; z-index: 9999; background: #1b2421; display: flex; align-items: center; justify-content: center; transition: opacity 0.5s; }
         .pin-input { width: 60px; height: 75px; text-align: center; font-size: 28px; font-weight: 800; border-radius: 20px; background: rgba(255,255,255,0.03); border: 2px solid rgba(255,255,255,0.05); color: white; outline: none; transition: 0.3s; -webkit-text-security: disc; }
-        .pin-input:focus { border-color: #3b82f6; background: rgba(59,130,246,0.05); box-shadow: 0 0 25px rgba(59,130,246,0.2); }
+        .pin-input:focus { border-color: #176b50; background: rgba(59,130,246,0.05); box-shadow: none; }
         .shake { animation: shake 0.4s; }
         @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
 
         .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; color: #475569; transition: 0.3s; }
-        .nav-btn.active { color: #3b82f6; }
+        .nav-btn.active { color: #176b50; }
         .nav-btn span { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
 
-        #floating-back { position: fixed; top: max(20px, env(safe-area-inset-top)); left: 20px; z-index: 100; width: 45px; height: 45px; background: #3b82f6; border-radius: 15px; display: none; align-items: center; justify-content: center; box-shadow: 0 10px 25px rgba(59,130,246,0.4); }
+        #floating-back { position: fixed; top: max(20px, env(safe-area-inset-top)); left: 20px; z-index: 100; width: 45px; height: 45px; background: #176b50; border-radius: 15px; display: none; align-items: center; justify-content: center; box-shadow: 0 10px 25px rgba(59,130,246,0.4); }
 
         .module-item { cursor: pointer; text-align: center; }
         .module-item.locked { opacity: 0.2; pointer-events: none; }
@@ -41,7 +41,7 @@
             <div class="w-20 h-20 bg-blue-600/10 rounded-[2rem] flex items-center justify-center mx-auto mb-8 border border-blue-500/20">
                 <i class="fas fa-fingerprint text-blue-500 text-3xl"></i>
             </div>
-            <h1 class="text-3xl font-black tracking-tighter uppercase">KETICK <span class="text-blue-500">OS</span></h1>
+            <h1 class="text-3xl font-black tracking-tighter uppercase">Ketick<span class="text-blue-500">XGuard</span></h1>
             <p id="pin-msg" class="label mt-2 mb-10">Masukkan PIN 4 Digit</p>
             <div id="pin-box" class="flex gap-3 justify-center mb-8">
                 <input class="pin-input" type="tel" inputmode="numeric" maxlength="1" autocomplete="off">
@@ -321,3 +321,4 @@
     </script>
 </body>
 </html>
+

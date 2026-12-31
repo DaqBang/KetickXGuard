@@ -1,3 +1,4 @@
+@import url("neutral.css");
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap');
 
 body { font-family: 'Plus Jakarta Sans', sans-serif; background: #020617; color: white; min-height: 100vh; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
@@ -32,3 +33,4 @@ select.input-style option { background: #0f172a; }
     .no-print { display: none !important; }
     body { background: #fff !important; color: #000 !important; }
 }
+
