@@ -1,3 +1,4 @@
+import { jobTypes, jobsView, job } from "./jobs";
 import { crm, portal } from "./crm";
 import { docs, docView, documents } from "./documents";
 import { stock, stockTypes } from "./stock";
@@ -54,6 +55,7 @@ function active(u: Actor) {
 async function view(tx: Tx, u: Actor, sid: string) {
   const base = {
     ...(await retailView(tx, u)),
+    ...(await jobsView(tx, u)),
     ...(await docView(tx, u)),
     mfa: !!u.factor,
     role: u.role,
@@ -194,6 +196,7 @@ class Access {
           } else if (retailTypes.includes(String(b.type)))
             await retail(tx, u, b);
           else if (stockTypes.includes(String(b.type))) await stock(tx, u, b);
+          else if (jobTypes.includes(String(b.type))) await job(tx, u, b);
           else if (docs.includes(String(b.type))) await documents(tx, u, b);
           else if (b.type !== "read") await manage(tx, u, b);
           return view(tx, u, sid);

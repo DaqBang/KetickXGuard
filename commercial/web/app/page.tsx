@@ -1,4 +1,6 @@
 "use client";
+import { Jobs, type Job } from "./jobs";
+import { Wrench } from "lucide-react";
 import { CRM } from "./crm";
 import { Contact } from "lucide-react";
 import { Documents, type Doc } from "./documents";
@@ -18,6 +20,7 @@ import {
 import { Frame, Filter, brand, useDisplay } from "./ui";
 type Account = { login: string; role: string; enabled: boolean };
 type Workspace = RetailData & {
+  jobs?: Job[];
   link?: string;
   shared?: string;
   documents?: Doc[];
@@ -202,6 +205,8 @@ export default function Home() {
   if (owner) pages.push([<FileText />, t("Dokumen", "Documents")]);
   const clientsPage = pages.length;
   if (owner) pages.push([<Contact />, "CRM"]);
+  const jobPage = pages.length;
+  if (!admin) pages.push([<Wrench />, t("Servis", "Service")]);
   function form(
     type: string,
     fields: ReactNode,
@@ -328,6 +333,17 @@ export default function Home() {
             {t("Muat semula", "Refresh")}
           </button>
         </div>
+        {!admin && page === jobPage && (
+          <Jobs
+            jobs={data.jobs || []}
+            users={data.users}
+            products={data.products}
+            documents={data.documents || []}
+            t={t}
+            busy={busy}
+            send={send}
+          />
+        )}
         {owner && page === clientsPage && (
           <CRM
             documents={data.documents || []}

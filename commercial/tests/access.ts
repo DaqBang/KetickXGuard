@@ -223,6 +223,39 @@ async function main() {
   await action("unshare", { clientId });
   await call("", requestPortal, 403);
   console.log("PASS scoped read-only portal and revocation");
+  const jobId = crypto.randomUUID();
+  await action("schedule", {
+    key: jobId,
+    documentId,
+    technician: prefix + "astaff",
+    day: "2027-02-01",
+  });
+  const task = (type: string, fields: object = {}, status = 201) =>
+    call(
+      staff.cookie,
+      {
+        type,
+        jobId,
+        key: crypto.randomUUID(),
+        actor: prefix + "astaff",
+        ...fields,
+      },
+      status,
+    );
+  await task("start");
+  await task("use", { sku, qty: 1, serials: ["A"] });
+  const finished = await task("finish", {
+    warranty: "2028-02-01",
+    evidence: "Ref 1200",
+    cost: 15500,
+  });
+  assert.equal(finished.data.jobs[0].stage, 2);
+  assert.equal(finished.data.products[0].stock, 1);
+  assert.equal((await call(other.cookie, read)).data.jobs.length, 0);
+  await task("use", { sku, qty: 1, serials: ["B"] }, 400);
+  console.log(
+    "PASS assignment, stock issue, evidence, warranty, tenant and stage restrictions",
+  );
   await call(second.cookie, {
     type: "revoke",
     actor: prefix + "a",

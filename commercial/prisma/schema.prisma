@@ -184,6 +184,7 @@ model Client {
 }
 
 model Document {
+  job         Job?
   tenantId    String
   id          String
   clientId    String
@@ -212,4 +213,21 @@ model Payment {
 
   @@id([tenantId, id])
   @@unique([tenantId, original])
+}
+
+model Job {
+  tenantId   String
+  id         String
+  documentId String
+  document   Document @relation(fields: [tenantId, documentId], references: [tenantId, id])
+  technician String
+  day        String
+  stage      Int      @default(0)
+  evidence   String?
+  warranty   String?
+  cost       Int      @default(0)
+  materials  Json
+
+  @@id([tenantId, id])
+  @@unique([tenantId, documentId])
 }
