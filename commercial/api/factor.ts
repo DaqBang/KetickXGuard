@@ -1,3 +1,4 @@
+import { hkdfSync } from "node:crypto";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { TOTP, Secret } from "otpauth";
 import { UnauthorizedException } from "@nestjs/common";
@@ -110,4 +111,20 @@ export async function security(
   await tx.session.deleteMany({ where: { userId: u.id, id: { not: sid } } });
   await audit(tx, u.login, u.tenantId, "PASSWORD_CHANGED", "");
   return {};
+}
+
+export function offline(u: User) {
+  const scope = digest("outbox:" + u.id + ":" + u.tenantId);
+  return {
+    scope,
+    secret: Buffer.from(
+      hkdfSync(
+        "sha256",
+        key,
+        Buffer.from(u.id),
+        "ketick:offline:v1:" + scope,
+        32,
+      ),
+    ).toString("base64"),
+  };
 }

@@ -1,3 +1,4 @@
+import { offline } from "./factor";
 import { summary, approve } from "./owner";
 import { alerts, evaluate, review } from "./guardian";
 import { jobTypes, jobsView, job } from "./jobs";
@@ -56,6 +57,7 @@ function active(u: Actor) {
 }
 async function view(tx: Tx, u: Actor, sid: string) {
   const base = {
+    offline: u.tenantId ? offline(u) : undefined,
     ...(await retailView(tx, u)),
     ...(await summary(tx, u)),
     ...(await alerts(tx, u)),

@@ -1,4 +1,6 @@
 "use client";
+import { pending, enqueue, remove, type Pending, type Offline } from "./outbox";
+import { money } from "./ui";
 import { Overview, type Day } from "./overview";
 import { Guardian, type Alert } from "./guardian";
 import { ShieldCheck } from "lucide-react";
@@ -23,6 +25,7 @@ import {
 import { Frame, Filter, brand, useDisplay } from "./ui";
 type Account = { login: string; role: string; enabled: boolean };
 type Workspace = RetailData & {
+  offline?: Offline;
   days?: Day[];
   alerts?: Alert[];
   jobs?: Job[];
@@ -68,19 +71,73 @@ export default function Home() {
     [query, search] = useState(""),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
+  const [queue, list] = useState<Pending[]>([]);
+  const [ready, mark] = useState(false);
+  useEffect(() => {
+    const o = data?.offline;
+    let alive = true;
+    mark(false);
+    list([]);
+    if (o)
+      pending(o)
+        .then((rows) => {
+          if (alive) {
+            list(rows);
+            mark(true);
+          }
+        })
+        .catch(() => {
+          if (alive)
+            fail(
+              t("Storan jualan tidak tersedia.", "Sale storage unavailable."),
+            );
+        });
+    return () => {
+      alive = false;
+    };
+  }, [data?.offline?.scope]);
+  async function drop(o: Offline, id: string) {
+    await remove(o, id);
+    list((rows) => rows.filter((row) => row.key !== id));
+  }
   const lock = useRef(false);
   async function send(type: string, values: Record<string, unknown> = {}) {
     if (lock.current) return false;
+    if (type === "close" && (!ready || queue.length)) {
+      fail(
+        t("Selesaikan jualan menunggu dahulu.", "Resolve pending sales first."),
+      );
+      return false;
+    }
+    const o = data?.offline;
+    const sale = type === "sale" && o ? (values as Pending) : undefined;
+    if (sale && !ready) {
+      fail(t("Storan belum sedia.", "Storage unavailable."));
+      return false;
+    }
     lock.current = true;
     wait(true);
     fail("");
     try {
+      if (o && sale) await enqueue(o, sale);
       const r = await fetch("/api/workspace", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...values, type, actor: data?.login }),
       });
+      if (
+        o &&
+        sale &&
+        [400, 403, 409].includes(r.status) &&
+        !queue.some((r) => r.key === sale.key)
+      )
+        await drop(o, sale.key);
       if (!r.ok) {
+        if (o && sale && r.status >= 500) {
+          list(await pending(o));
+          fail(t("Belum disahkan", "Unconfirmed"));
+          return true;
+        }
         if (r.status === 401 || type === "read") {
           set(undefined);
           select(0);
@@ -104,6 +161,7 @@ export default function Home() {
         );
       }
       const result = await r.json();
+      if (o && sale) await drop(o, sale.key);
       if (type === "logout" || (data && data.login !== result.login)) {
         set(undefined);
         select(0);
@@ -111,6 +169,18 @@ export default function Home() {
       } else set(result);
       return true;
     } catch (e) {
+      if (o && sale) {
+        try {
+          const rows = await pending(o);
+          list(rows);
+          if (rows.some((r) => r.key === sale.key)) {
+            fail(t("Semak jualan menunggu.", "Check unconfirmed sale."));
+            return true;
+          }
+        } catch {
+          mark(false);
+        }
+      }
       fail(e instanceof Error ? e.message : "Error");
       return false;
     } finally {
@@ -344,6 +414,50 @@ export default function Home() {
             {t("Muat semula", "Refresh")}
           </button>
         </div>
+        {data.offline && queue.length > 0 && (
+          <section className="stack">
+            <h2>
+              {t("Belum disahkan", "Unconfirmed")} · {queue.length}
+            </h2>
+            <small>
+              {t(
+                "Semak stok dan syif sebelum hantar semula. Tiada resit baharu sehingga pelayan mengesahkan jualan.",
+                "Check inventory and shift before retry. No new receipt until confirmed by the server.",
+              )}
+            </small>
+            {queue.map((sale, i) => (
+              <div className="line" key={sale.key}>
+                <span>
+                  {sale.key.slice(0, 8)} ·{" "}
+                  {sale.items.map((l) => l.sku + " × " + l.qty).join(", ")} ·{" "}
+                  {money(sale.cash + sale.card + sale.qr)}
+                </span>
+                <button
+                  disabled={busy || i > 0}
+                  onClick={() => send("sale", sale)}
+                >
+                  {t("Segerakkan", "Sync")}
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        t(
+                          "Sudah semak rekod pelayan? Buang salinan tempatan sahaja?",
+                          "Checked server records? Discard local copy only?",
+                        ),
+                      )
+                    )
+                      void drop(data.offline!, sale.key);
+                  }}
+                >
+                  {t("Buang salinan", "Discard copy")}
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
         {!admin && page === jobPage && (
           <Jobs
             jobs={data.jobs || []}
@@ -381,7 +495,13 @@ export default function Home() {
           <Stock data={data} t={t} busy={busy} send={send} />
         )}
         {!admin && page === retailPage && (
-          <Retail t={t} data={data} busy={busy} send={send} />
+          <Retail
+            key={queue.length ? "pending" : "live"}
+            t={t}
+            data={data}
+            busy={busy}
+            send={send}
+          />
         )}
         {owner && page === 0 && data.days && (
           <Overview
