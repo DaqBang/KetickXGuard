@@ -21,31 +21,34 @@ enum Status {
 }
 
 model Tenant {
-  id        String   @id @default(uuid())
-  name      String
-  status    Status   @default(TRIAL)
-  expiresAt DateTime
-  seats     Int
-  createdAt DateTime @default(now())
-  users     User[]
-  events    Audit[]
+  items      Product[]
+  shifts     Shift[]
+  operations Operation[]
+  id         String      @id @default(uuid())
+  name       String
+  status     Status      @default(TRIAL)
+  expiresAt  DateTime
+  seats      Int
+  createdAt  DateTime    @default(now())
+  users      User[]
+  events     Audit[]
 }
 
 model User {
-  id        String    @id @default(uuid())
-  tenantId  String?
-  tenant    Tenant?   @relation(fields: [tenantId], references: [id])
-  login     String    @unique
-  role      Role
-  hash      String
-  factor String?
-  pending String?
+  id           String    @id @default(uuid())
+  tenantId     String?
+  tenant       Tenant?   @relation(fields: [tenantId], references: [id])
+  login        String    @unique
+  role         Role
+  hash         String
+  factor       String?
+  pending      String?
   pendingUntil DateTime?
-  lastStep BigInt?
-  recovery String?
-  enabled   Boolean   @default(true)
-  sessions  Session[]
-  createdAt DateTime  @default(now())
+  lastStep     BigInt?
+  recovery     String?
+  enabled      Boolean   @default(true)
+  sessions     Session[]
+  createdAt    DateTime  @default(now())
 
   @@index([tenantId])
 }
@@ -70,4 +73,66 @@ model Audit {
   createdAt DateTime @default(now())
 
   @@index([tenantId, createdAt])
+}
+
+model Product {
+  tenantId String
+  tenant   Tenant     @relation(fields: [tenantId], references: [id])
+  sku      String
+  name     String
+  price    Int
+  stock    Int
+  minimum  Int
+  moves    Movement[]
+
+  @@id([tenantId, sku])
+}
+
+model Shift {
+  id         String      @default(uuid())
+  tenantId   String
+  tenant     Tenant      @relation(fields: [tenantId], references: [id])
+  cashier    String
+  opened     DateTime    @default(now())
+  closed     DateTime?
+  opening    Int
+  expected   Int
+  counted    Int?
+  operations Operation[]
+
+  @@id([tenantId, id])
+}
+
+model Operation {
+  id        String
+  tenantId  String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  shiftId   String?
+  shift     Shift?     @relation(fields: [tenantId, shiftId], references: [tenantId, id])
+  actor     String
+  kind      String
+  cash      Int
+  card      Int
+  qr        Int
+  lines     Json
+  reason    String
+  original  String?
+  signature String
+  createdAt DateTime   @default(now())
+  moves     Movement[]
+
+  @@id([tenantId, id])
+  @@unique([tenantId, original])
+  @@index([tenantId, createdAt])
+}
+
+model Movement {
+  tenantId    String
+  operationId String
+  operation   Operation @relation(fields: [tenantId, operationId], references: [tenantId, id])
+  sku         String
+  product     Product   @relation(fields: [tenantId, sku], references: [tenantId, sku])
+  units       Int
+
+  @@id([tenantId, operationId, sku])
 }

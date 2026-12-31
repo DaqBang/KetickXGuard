@@ -69,6 +69,68 @@ async function main() {
     400,
   );
   const second = await login("a");
+  const retailOwner = await login("a");
+  const action = (type: string, payload: object = {}, status = 201) =>
+    call(
+      retailOwner.cookie,
+      { type, actor: prefix + "a", key: crypto.randomUUID(), ...payload },
+      status,
+    );
+  const sku = "CAM";
+  await action("product", {
+    sku,
+    name: "Camera",
+    price: 12500,
+    stock: 3,
+    minimum: 1,
+  });
+  const shiftId = (await action("open", { opening: 1000 })).data.shifts[0].id;
+  const key = crypto.randomUUID();
+  const sale = {
+    key,
+    shiftId,
+    items: [{ sku, qty: 2, price: 12500 }],
+    cash: 12000,
+    card: 11000,
+    qr: 2000,
+  };
+  await action("sale", { ...sale, cash: 0 }, 400);
+  assert.equal((await action("sale", sale)).data.products[0].stock, 1);
+  assert.equal((await action("sale", sale)).data.receipts.length, 1);
+  await action("sale", { ...sale, key: crypto.randomUUID() }, 400);
+  const reverse = { shiftId, reason: "Test", original: key };
+  assert.equal((await action("void", reverse)).data.products[0].stock, 3);
+  await action("refund", reverse, 409);
+  const next = crypto.randomUUID();
+  await action("sale", { ...sale, key: next });
+  const close = await action("close", { shiftId, counted: 13000 });
+  assert.equal(close.data.shifts[0].expected, 13000);
+  const secondShift = (await action("open", { opening: 12000 })).data.shifts[0]
+    .id;
+  await action(
+    "void",
+    { ...reverse, shiftId: secondShift, original: next },
+    400,
+  );
+  const refund = await action("refund", {
+    ...reverse,
+    shiftId: secondShift,
+    original: next,
+  });
+  assert.equal(refund.data.products[0].stock, 3);
+  assert.equal(refund.data.shifts[0].expected, 0);
+  assert.equal(
+    (
+      await db.movement.aggregate({
+        where: { tenantId: a.id, sku },
+        _sum: { units: true },
+      })
+    )._sum.units,
+    3,
+  );
+  console.log(
+    "PASS checkout, split tender, idempotency, stock, shift reconciliation, void and full refund",
+  );
   await call(second.cookie, {
     type: "revoke",
     actor: prefix + "a",

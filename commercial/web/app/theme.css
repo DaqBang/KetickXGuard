@@ -231,3 +231,18 @@ label {
     margin-bottom: 16px;
   }
 }
+@media print {
+  .shell:has(.receipt)
+    :is(aside, header, button, .notice, main > .stack > .flex) {
+    display: none !important;
+  }
+  .shell:has(.receipt) {
+    display: block;
+  }
+  .receipt {
+    color: black;
+    background: white;
+    border: 0;
+    padding: 0;
+  }
+}

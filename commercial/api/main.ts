@@ -1,3 +1,4 @@
+import { retail, retailTypes, retailView } from "./retail";
 import { security, verify } from "./factor";
 import { manage } from "./licensing";
 import "reflect-metadata";
@@ -49,6 +50,7 @@ function active(u: Actor) {
 }
 async function view(tx: Tx, u: Actor, sid: string) {
   const base = {
+    ...(await retailView(tx, u)),
     mfa: !!u.factor,
     role: u.role,
     login: u.login,
@@ -180,7 +182,9 @@ class Access {
             valid(target);
             await tx.session.delete({ where: { id: target.id } });
             await audit(tx, u.login, u.tenantId, "REVOKE", "");
-          } else if (b.type !== "read") await manage(tx, u, b);
+          } else if (retailTypes.includes(String(b.type)))
+            await retail(tx, u, b);
+          else if (b.type !== "read") await manage(tx, u, b);
           return view(tx, u, sid);
         },
         { isolationLevel: "Serializable" },

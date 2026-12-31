@@ -1,4 +1,6 @@
 "use client";
+import { Retail, type RetailData } from "./retail";
+import { ShoppingCart } from "lucide-react";
 import { useState, useEffect, useRef, ReactNode } from "react";
 import {
   LayoutDashboard,
@@ -9,7 +11,7 @@ import {
 } from "lucide-react";
 import { Frame, Filter, brand, useDisplay } from "./ui";
 type Account = { login: string; role: string; enabled: boolean };
-type Workspace = {
+type Workspace = RetailData & {
   mfa: boolean;
   secret?: string;
   recovery?: string;
@@ -183,6 +185,8 @@ export default function Home() {
     );
   const admin = data.role === "PLATFORM";
   if (admin) pages.push([<Users />, t("Syarikat", "Companies")]);
+  const retailPage = pages.length;
+  if (!admin) pages.push([<ShoppingCart />, "POS"]);
   function form(
     type: string,
     fields: ReactNode,
@@ -309,6 +313,9 @@ export default function Home() {
             {t("Muat semula", "Refresh")}
           </button>
         </div>
+        {!admin && page === retailPage && (
+          <Retail t={t} data={data} busy={busy} send={send} />
+        )}
         {page === 0 && (
           <div className="columns">
             <section className="stack">
