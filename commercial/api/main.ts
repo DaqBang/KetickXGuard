@@ -271,9 +271,14 @@ class Access {
   }
 }
 @Module({ controllers: [Access] })
-class App {}
+class App {
+  async onApplicationShutdown() {
+    await db.$disconnect();
+  }
+}
 async function start() {
   const server = await NestFactory.create(App, { logger: ["error"] });
+  server.enableShutdownHooks(["SIGTERM", "SIGINT"]);
   server.getHttpAdapter().getInstance().disable("x-powered-by");
   await server.listen(4010, "127.0.0.1");
 }

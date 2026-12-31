@@ -4,7 +4,12 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { BadRequestException } from "@nestjs/common";
 if (!process.env.DATABASE_URL) throw Error("DATABASE_URL required");
 export const db = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+  adapter: new PrismaPg({
+    connectionString: process.env.DATABASE_URL,
+    max: 8,
+    connectionTimeoutMillis: 5000,
+    idleTimeoutMillis: 30000,
+  }),
 });
 export type Tx = Prisma.TransactionClient;
 export const digest = (v: string) =>

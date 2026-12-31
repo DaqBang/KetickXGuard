@@ -58,3 +58,10 @@ Setiap baris ialah hasil yang perlu dibuktikan. Kehadiran menu atau fungsi pilot
 |18|Automasi dan AI|Tugas pilihan, persetujuan, polisi data, kos dan log|
 |19|Peranti|Uji Android, barcode, pencetak dan laci sebenar|
 |20|Pelancaran|Pemulihan backup, beban, semakan keselamatan, UAT, HTTPS, pemantauan dan rollback|
+
+## Selepas Fasa 20
+
+| Fasa | Status | Bukti dan batasan |
+| --- | --- | --- |
+| 21 | Selesai | [CI dan ujian automatik](PHASE-21-CI.md) digabungkan ke main melalui PR #2. |
+| 22 | Pelaksanaan dalam semakan · HOLD | [Imej, konfigurasi Railway, PostgreSQL dan pemulihan](PHASE-22-HOSTING.md). Pengesahan awan, DNS, HTTPS, sandaran operasi dan kelulusan pelepasan masih diperlukan. |
