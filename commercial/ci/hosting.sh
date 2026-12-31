@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "::error::Hosting check failed at line $LINENO" >&2' ERR
 [[ ${KX_TEST:-} == isolated && ${PG_CONTAINER:-} && ${KX_FACTOR_KEY:-} ]]
 umask 077
 work=$(mktemp -d)
@@ -27,18 +28,6 @@ sql kx_ci < hosting/grants.sql
 export DATABASE_URL="postgresql://kx_runtime:$password@pg.railway.internal:5432/kx_ci"
 export PORT=$((10000 + RANDOM)) ORIGIN=https://xguard.ketick.my
 args=(--network "$network" -e DATABASE_URL -e KX_FACTOR_KEY -e PORT -e ORIGIN)
-reject() {
-  local status=0
-  timeout 15 docker run --rm "${args[@]}" -e "$1" kx22 >"$work/error" 2>&1 || status=$?
-  [[ $status == 1 ]] && grep -qx 'Invalid production configuration' "$work/error" || exit 1
-}
-reject ORIGIN=http://xguard.ketick.my
-reject KX_FACTOR_KEY=
-reject PORT=4010
-reject DATABASE_URL=
-echo "Configuration guards passed"
-export KX_PASSWORD=$(openssl rand -hex 24)
-docker run --rm "${args[@]}" -e KX_PASSWORD kx22 node --import tsx api/bootstrap.ts smoke
 start() {
   docker run -d --name "$app" "${args[@]}" -p "127.0.0.1::$PORT" kx22 >/dev/null
   url=http://$(docker port "$app" "$PORT/tcp")
@@ -49,19 +38,24 @@ start() {
     fi
     sleep 1
   done
-  echo "Container readiness failed" >&2
+  echo "::error::Container readiness failed" >&2
   exit 1
 }
 start
 [[ $(docker exec "$app" id -u) != 0 ]]
-login() {
-  printf '{"type":"login","login":"smoke","password":"%s"}' "$KX_PASSWORD" |
-    curl -fsS --max-time 15 -H "Origin: $ORIGIN" -H 'Content-Type: application/json' \
-      --data-binary @- -D "$work/headers" "$url/api/workspace" |
-    jq -e '.role == "PLATFORM"' >/dev/null
-  grep -Eiq '^set-cookie: kx_session=.*HttpOnly.*Secure.*SameSite=Strict' "$work/headers"
+reject() {
+  local status=0
+  timeout 15 docker exec -e "$1" "$app" node hosting/supervise.mjs >"$work/error" 2>&1 || status=$?
+  [[ $status == 1 ]] && grep -qx 'Invalid production configuration' "$work/error" || { echo "::error::Expected rejection for ${1%%=*} (status $status)" >&2; exit 1; }
 }
-login
+reject ORIGIN=http://xguard.ketick.my
+reject KX_FACTOR_KEY=
+reject PORT=4010
+reject DATABASE_URL=
+echo "Configuration guards passed"
+export KX_PASSWORD=$(openssl rand -hex 24)
+docker exec -e KX_PASSWORD "$app" node --import tsx api/bootstrap.ts smoke
+node ci/mfa.mjs enroll "$url" "$work/authenticator"
 docker stop -t 15 "$app" >/dev/null
 [[ $(docker wait "$app") == 0 ]]
 docker rm "$app" >/dev/null
@@ -86,7 +80,7 @@ fingerprint() {
 [[ $(fingerprint kx_ci) == "$(fingerprint kx_restore)" ]]
 export DATABASE_URL=${DATABASE_URL%/*}/kx_restore
 start
-login
+node ci/mfa.mjs verify "$url" "$work/authenticator"
 echo "Encrypted restore, data comparison and restored login passed"
 docker exec "$app" node -e '
   const fs=require("node:fs");
