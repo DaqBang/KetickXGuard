@@ -1,3 +1,5 @@
+> [Pemasangan aplikasi komersial Next.js, NestJS dan PostgreSQL](commercial/README.md)
+
 > **Pelan komersial** · [Audit dan roadmap 20 fasa](docs/ROADMAP.md). Panduan di bawah khusus untuk pilot SQLite.
 
 # KetickXGuard | Retail dan servis

@@ -38,6 +38,11 @@ model User {
   login     String    @unique
   role      Role
   hash      String
+  factor String?
+  pending String?
+  pendingUntil DateTime?
+  lastStep BigInt?
+  recovery String?
   enabled   Boolean   @default(true)
   sessions  Session[]
   createdAt DateTime  @default(now())

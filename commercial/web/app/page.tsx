@@ -1,64 +1,562 @@
-'use client'
-import {useState,useEffect,useRef,ReactNode} from 'react'
-import {LayoutDashboard,Users,History,Monitor,RefreshCw} from 'lucide-react'
-import {Frame,Filter,brand,useDisplay} from './ui'
-type Account={login:string,role:string,enabled:boolean}
-type Workspace={companies?:{id:string,name:string,status:string,expiresAt:string,seats:number,_count:{users:number}}[],login:string,role:string,company?:string,seats?:number,expires?:string,users?:Account[],sessions:{current:boolean,ref:string,created:string}[],events?:{actor:string,action:string,detail:string,createdAt:string}[]}
-function date(s:string){return new Date(s).toLocaleString('en-MY',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'})}
-export default function Home(){
- const {t,controls}=useDisplay()
- const [data,set]=useState<Workspace>(),[page,select]=useState(0),[query,search]=useState(''),[error,fail]=useState(''),[busy,wait]=useState(false)
- const lock=useRef(false)
- async function send(type:string,values:Record<string,unknown>={}){
-  if(lock.current)return false
-  lock.current=true;wait(true);fail('')
-  try{
-   const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...values,type,actor:data?.login})})
-   if(!r.ok){
-    if(r.status===401||type==='read'){set(undefined);select(0);search('')}
-    if(r.status===401&&type==='read')return false
-    throw Error(r.status===429?t('Cuba lagi dalam lima minit.','Retry in five minutes.'):r.status===401?t('Semak log masuk anda.','Check your credentials.'):r.status===403?t('Akses ditolak. Semak lesen dan peranan.','Access denied. Check license and role.'):t('Semak butiran dan muat semula.','Check details and refresh.'))
-   }
-   const result=await r.json()
-   if(type==='logout'||(data&&data.login!==result.login)){set(undefined);select(0);search('')}
-   else set(result)
-   return true
-  }catch(e){fail(e instanceof Error?e.message:'Error');return false}
-  finally{lock.current=false;wait(false)}
- }
- useEffect(()=>{void send('read')},[])
- const notice=error?<div className="notice" role="alert">{error}</div>:null
- const loginFields=<><label>{t('Nama pengguna','Username')}<input name="login" autoComplete="username" required minLength={3} maxLength={90}/></label><label>{t('Kata laluan','Password')}<input name="password" type="password" required minLength={12} maxLength={128} autoComplete="current-password"/></label></>
- if(!data)return <main className="auth box stack">{brand}{controls}<h1>{t('Log masuk','Sign in')}</h1>{notice}<form className="stack" onSubmit={e=>{e.preventDefault();void send('login',Object.fromEntries(new FormData(e.currentTarget)))}}>{loginFields}<button disabled={busy} className="primary">{t('Teruskan','Continue')}</button></form></main>
- const owner=data.role==='OWNER'
- const pages:[ReactNode,string][]=[[<LayoutDashboard/>,t('Ringkasan','Overview')],[<Monitor/>,t('Sesi','Sessions')]]
- if(owner)pages.push([<Users/>,t('Pasukan','Team')],[<History/>,t('Jejak audit','Audit trail')])
- const admin=data.role==='PLATFORM'
- if(admin)pages.push([<Users/>,t('Syarikat','Companies')])
- function form(type:string,fields:ReactNode,title:string,extra:Record<string,string>={}){
-  return <form className="stack" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;if(await send(type,{...Object.fromEntries(new FormData(f)),...extra}))f.reset()}}>{fields}<button disabled={busy} className="primary">{title}</button></form>
- }
- function licenseFields(seats=3,status='TRIAL'){
-  return <><label>{t('Lesen','License')}<select name="status" defaultValue={status==='ACTIVE'?'ACTIVE':'TRIAL'}><option value="TRIAL">{t('Percubaan','Trial')}</option><option value="ACTIVE">{t('Aktif','Active')}</option></select></label>
-  <label>{t('Had pengguna','User limit')}<input name="seats" type="number" min="1" max="1000" defaultValue={seats} required/></label>
-  <label>{t('Tempoh baharu dari hari ini (hari)','New term starting today (days)')}<input name="days" type="number" min="1" max="3660" defaultValue={14} required/></label></>
- }
- const filter=<Filter t={t} value={query} change={search}/>
- const match=(text:string)=>text.toLowerCase().includes(query.trim().toLowerCase())
- const sessions=<section className="stack"><h2>{t('Sesi aktif','Active sessions')}</h2>{data.sessions.map(s=><div className="line" key={s.ref}>{date(s.created)}{s.current?<span className="chip">{t('Semasa','Current')}</span>:<button disabled={busy} onClick={()=>send('revoke',{ref:s.ref})}>{t('Tamatkan','Revoke')}</button>}</div>)}</section>
- return <Frame t={t} controls={controls} identity={data.login} pages={pages} index={page} select={i=>{select(i);search('');fail('')}} logout={()=>send('logout')}>
- <div className="stack">{notice}<div className="flex flex-wrap justify-between gap-3 items-center"><h2>{data.company||'KetickXGuard'}</h2><button disabled={busy} onClick={()=>send('read')}><RefreshCw/>{t('Muat semula','Refresh')}</button></div>
- {page===0&&<div className="columns"><section className="stack"><h2>{t('Akaun','Account')}</h2><div className="line">{t('Peranan','Role')}<span className="chip">{data.role}</span></div>{data.expires&&<div className="line">{t('Tamat lesen','License expiry')}{date(data.expires)}</div>}{owner&&<div className="line">{t('Pengguna aktif','Active users')}<b>{data.users?.filter(u=>u.enabled).length} / {data.seats}</b></div>}</section>{sessions}</div>}
- {page===1&&sessions}
- {admin&&page===0&&<div className="columns"><section className="stack"><h2>{t('Lesen syarikat','Company licenses')}</h2>{['ACTIVE','TRIAL','SUSPENDED','EXPIRED'].map(status=><div key={status} className="line">{status}<b>{data.companies?.filter(c=>(c.status!=='SUSPENDED'&&Date.parse(c.expiresAt)<=Date.now()?'EXPIRED':c.status)===status).length}</b></div>)}<button onClick={()=>select(2)}>{t('Urus syarikat','Manage companies')}</button></section></div>}
- {admin&&page===2&&<div className="columns"><div className="stack">{filter}{data.companies?.filter(c=>match(c.name)).map(c=><section key={c.id} className="stack"><h2>{c.name}</h2>
- <div className="line"><span className="chip">{c.status!=='SUSPENDED'&&Date.parse(c.expiresAt)<=Date.now()?'EXPIRED':c.status}</span>{c._count.users} / {c.seats}</div>
- <small>{t('Tamat','Expires')} · {date(c.expiresAt)}</small>
- <details><summary>{t('Ubah lesen','Change license')}</summary>{form('license',licenseFields(c.seats,c.status),t('Tetapkan tempoh','Set term'),{id:c.id})}</details>
- {c.status!=='SUSPENDED'&&<button disabled={busy} onClick={()=>{if(confirm(t('Gantung akses semua pengguna?','Suspend access for all users?')))void send('suspend',{id:c.id})}}>{t('Gantung','Suspend')}</button>}</section>)}</div>
- <section className="stack"><h2>{t('Daftar syarikat','Register company')}</h2>{form('create',<><label>{t('Nama syarikat','Company name')}<input name="name" required maxLength={100}/></label><h2>{t('Pemilik','Owner')}</h2>{loginFields}{licenseFields()}</>,t('Daftar','Register'))}</section></div>}
- {owner&&page===2&&<div className="columns"><section className="stack">{filter}{data.users?.filter(u=>match(u.login)).map(u=><div className="line" key={u.login}>{u.login}<span className="chip">{u.role}</span>{u.role==='STAFF'&&<button disabled={busy} onClick={()=>send(u.enabled?'disable':'enable',{login:u.login})}>{u.enabled?t('Nyahaktif','Disable'):t('Aktifkan','Enable')}</button>}</div>)}</section>
- <section className="stack"><h2>{t('Tambah staf','Add staff')}</h2>{form('invite',loginFields,t('Daftar staf','Create staff'))}</section></div>}
- {owner&&page===3&&<section className="stack">{filter}{data.events?.filter(e=>match(e.actor+e.action+e.detail)).map((e,i)=><div key={i} className="line"><div><b>{e.action}</b> · {e.actor}<p>{e.detail}</p></div><small>{date(e.createdAt)}</small></div>)}</section>}
- </div></Frame>
+"use client";
+import { useState, useEffect, useRef, ReactNode } from "react";
+import {
+  LayoutDashboard,
+  Users,
+  History,
+  Monitor,
+  RefreshCw,
+} from "lucide-react";
+import { Frame, Filter, brand, useDisplay } from "./ui";
+type Account = { login: string; role: string; enabled: boolean };
+type Workspace = {
+  mfa: boolean;
+  secret?: string;
+  recovery?: string;
+  companies?: {
+    id: string;
+    name: string;
+    status: string;
+    expiresAt: string;
+    seats: number;
+    _count: { users: number };
+  }[];
+  login: string;
+  role: string;
+  company?: string;
+  seats?: number;
+  expires?: string;
+  users?: Account[];
+  sessions: { current: boolean; ref: string; created: string }[];
+  events?: {
+    actor: string;
+    action: string;
+    detail: string;
+    createdAt: string;
+  }[];
+};
+function date(s: string) {
+  return new Date(s).toLocaleString("en-MY", {
+    timeZone: "Asia/Kuala_Lumpur",
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+export default function Home() {
+  const { t, controls } = useDisplay();
+  const [data, set] = useState<Workspace>(),
+    [page, select] = useState(0),
+    [query, search] = useState(""),
+    [error, fail] = useState(""),
+    [busy, wait] = useState(false);
+  const lock = useRef(false);
+  async function send(type: string, values: Record<string, unknown> = {}) {
+    if (lock.current) return false;
+    lock.current = true;
+    wait(true);
+    fail("");
+    try {
+      const r = await fetch("/api/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...values, type, actor: data?.login }),
+      });
+      if (!r.ok) {
+        if (r.status === 401 || type === "read") {
+          set(undefined);
+          select(0);
+          search("");
+        }
+        if (r.status === 401 && type === "read") return false;
+        throw Error(
+          r.status === 429
+            ? t("Cuba lagi dalam lima minit.", "Retry in five minutes.")
+            : r.status === 401
+              ? t("Semak log masuk anda.", "Check your credentials.")
+              : r.status === 403
+                ? t(
+                    "Akses ditolak. Semak lesen dan peranan.",
+                    "Access denied. Check license and role.",
+                  )
+                : t(
+                    "Semak butiran dan muat semula.",
+                    "Check details and refresh.",
+                  ),
+        );
+      }
+      const result = await r.json();
+      if (type === "logout" || (data && data.login !== result.login)) {
+        set(undefined);
+        select(0);
+        search("");
+      } else set(result);
+      return true;
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Error");
+      return false;
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  }
+  useEffect(() => {
+    void send("read");
+  }, []);
+  const notice = error ? (
+    <div className="notice" role="alert">
+      {error}
+    </div>
+  ) : null;
+  const code = (
+    <label>
+      {t(
+        "Kod 2FA atau kod pemulihan (jika aktif)",
+        "2FA or recovery code (if enabled)",
+      )}
+      <input
+        name="code"
+        inputMode="text"
+        autoComplete="one-time-code"
+        maxLength={32}
+      />
+    </label>
+  );
+  const loginFields = (
+    <>
+      <label>
+        {t("Nama pengguna", "Username")}
+        <input
+          name="login"
+          autoComplete="username"
+          required
+          minLength={3}
+          maxLength={90}
+        />
+      </label>
+      <label>
+        {t("Kata laluan", "Password")}
+        <input
+          name="password"
+          type="password"
+          required
+          minLength={12}
+          maxLength={128}
+          autoComplete="current-password"
+        />
+      </label>
+    </>
+  );
+  if (!data)
+    return (
+      <main className="auth box stack">
+        {brand}
+        {controls}
+        <h1>{t("Log masuk", "Sign in")}</h1>
+        {notice}
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(
+              "login",
+              Object.fromEntries(new FormData(e.currentTarget)),
+            );
+          }}
+        >
+          {loginFields}
+          {code}
+          <button disabled={busy} className="primary">
+            {t("Teruskan", "Continue")}
+          </button>
+        </form>
+      </main>
+    );
+  const owner = data.role === "OWNER";
+  const pages: [ReactNode, string][] = [
+    [<LayoutDashboard />, t("Ringkasan", "Overview")],
+    [<Monitor />, t("Keselamatan", "Security")],
+  ];
+  if (owner)
+    pages.push(
+      [<Users />, t("Pasukan", "Team")],
+      [<History />, t("Jejak audit", "Audit trail")],
+    );
+  const admin = data.role === "PLATFORM";
+  if (admin) pages.push([<Users />, t("Syarikat", "Companies")]);
+  function form(
+    type: string,
+    fields: ReactNode,
+    title: string,
+    extra: Record<string, string> = {},
+  ) {
+    return (
+      <form
+        className="stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const f = e.currentTarget;
+          if (
+            await send(type, {
+              ...Object.fromEntries(new FormData(f)),
+              ...extra,
+            })
+          )
+            f.reset();
+        }}
+      >
+        {fields}
+        <button disabled={busy} className="primary">
+          {title}
+        </button>
+      </form>
+    );
+  }
+  function licenseFields(seats = 3, status = "TRIAL") {
+    return (
+      <>
+        <label>
+          {t("Lesen", "License")}
+          <select
+            name="status"
+            defaultValue={status === "ACTIVE" ? "ACTIVE" : "TRIAL"}
+          >
+            <option value="TRIAL">{t("Percubaan", "Trial")}</option>
+            <option value="ACTIVE">{t("Aktif", "Active")}</option>
+          </select>
+        </label>
+        <label>
+          {t("Had pengguna", "User limit")}
+          <input
+            name="seats"
+            type="number"
+            min="1"
+            max="1000"
+            defaultValue={seats}
+            required
+          />
+        </label>
+        <label>
+          {t(
+            "Tempoh baharu dari hari ini (hari)",
+            "New term starting today (days)",
+          )}
+          <input
+            name="days"
+            type="number"
+            min="1"
+            max="3660"
+            defaultValue={14}
+            required
+          />
+        </label>
+      </>
+    );
+  }
+  const current = (
+    <label>
+      {t("Kata laluan semasa", "Current password")}
+      <input
+        type="password"
+        name="current"
+        required
+        autoComplete="current-password"
+      />
+    </label>
+  );
+  const filter = <Filter t={t} value={query} change={search} />;
+  const match = (text: string) =>
+    text.toLowerCase().includes(query.trim().toLowerCase());
+  const sessions = (
+    <section className="stack">
+      <h2>{t("Sesi aktif", "Active sessions")}</h2>
+      {data.sessions.map((s) => (
+        <div className="line" key={s.ref}>
+          {date(s.created)}
+          {s.current ? (
+            <span className="chip">{t("Semasa", "Current")}</span>
+          ) : (
+            <button
+              disabled={busy}
+              onClick={() => send("revoke", { ref: s.ref })}
+            >
+              {t("Tamatkan", "Revoke")}
+            </button>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+  return (
+    <Frame
+      t={t}
+      controls={controls}
+      identity={data.login}
+      pages={pages}
+      index={page}
+      select={(i) => {
+        select(i);
+        search("");
+        fail("");
+      }}
+      logout={() => send("logout")}
+    >
+      <div className="stack">
+        {notice}
+        <div className="flex flex-wrap justify-between gap-3 items-center">
+          <h2>{data.company || "KetickXGuard"}</h2>
+          <button disabled={busy} onClick={() => send("read")}>
+            <RefreshCw />
+            {t("Muat semula", "Refresh")}
+          </button>
+        </div>
+        {page === 0 && (
+          <div className="columns">
+            <section className="stack">
+              <h2>{t("Akaun", "Account")}</h2>
+              <div className="line">
+                {t("Peranan", "Role")}
+                <span className="chip">{data.role}</span>
+              </div>
+              {data.expires && (
+                <div className="line">
+                  {t("Tamat lesen", "License expiry")}
+                  <b>{date(data.expires)}</b>
+                </div>
+              )}
+              {owner && (
+                <div className="line">
+                  {t("Pengguna aktif", "Active users")}
+                  <b>
+                    {data.users?.filter((u) => u.enabled).length} / {data.seats}
+                  </b>
+                </div>
+              )}
+            </section>
+            {sessions}
+          </div>
+        )}
+        {page === 1 && sessions}
+        {page === 1 && (
+          <div className="columns">
+            <section className="stack">
+              <h2>{t("Pengesahan dua faktor", "Two-factor authentication")}</h2>
+              {data.mfa ? (
+                <span className="chip">{t("Aktif", "Enabled")}</span>
+              ) : data.secret ? (
+                <>
+                  <p>
+                    {t(
+                      "Masukkan kunci ini dalam aplikasi pengesah. Sah selama 5 minit.",
+                      "Enter this key in your authenticator. Valid for five minutes.",
+                    )}
+                  </p>
+                  <code>{data.secret}</code>
+                  {form(
+                    "confirm",
+                    <label>
+                      {t("Kod 6 digit", "Six-digit code")}
+                      <input
+                        name="code"
+                        autoComplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        required
+                      />
+                    </label>,
+                    t("Sahkan", "Confirm"),
+                  )}
+                </>
+              ) : (
+                form("enroll", current, t("Sediakan 2FA", "Set up 2FA"))
+              )}
+              {data.recovery && (
+                <div className="notice">
+                  <p>
+                    {t(
+                      "Simpan kod ini sekarang. Penggunaan sekali bersama kata laluan menyahaktifkan 2FA. Daftar semula selepas pemulihan.",
+                      "Save this code now. Using it once with your password disables 2FA. Enroll again after recovery.",
+                    )}
+                  </p>
+                  <code>{data.recovery}</code>
+                  <button onClick={() => send("read")}>
+                    {t("Sudah disimpan", "Saved")}
+                  </button>
+                </div>
+              )}
+            </section>
+            <section className="stack">
+              <h2>{t("Tukar kata laluan", "Change password")}</h2>
+              {form(
+                "password",
+                <>
+                  {current}
+                  <label>
+                    {t("Kata laluan baharu", "New password")}
+                    <input
+                      type="password"
+                      name="next"
+                      required
+                      minLength={12}
+                      maxLength={128}
+                      autoComplete="new-password"
+                    />
+                  </label>
+                  {data.mfa && code}
+                </>,
+                t(
+                  "Simpan dan tamatkan sesi lain",
+                  "Save and revoke other sessions",
+                ),
+              )}
+            </section>
+          </div>
+        )}
+
+        {admin && page === 0 && (
+          <div className="columns">
+            <section className="stack">
+              <h2>{t("Lesen syarikat", "Company licenses")}</h2>
+              {["ACTIVE", "TRIAL", "SUSPENDED", "EXPIRED"].map((status) => (
+                <div key={status} className="line">
+                  {status}
+                  <b>
+                    {
+                      data.companies?.filter(
+                        (c) =>
+                          (c.status !== "SUSPENDED" &&
+                          Date.parse(c.expiresAt) <= Date.now()
+                            ? "EXPIRED"
+                            : c.status) === status,
+                      ).length
+                    }
+                  </b>
+                </div>
+              ))}
+              <button onClick={() => select(2)}>
+                {t("Urus syarikat", "Manage companies")}
+              </button>
+            </section>
+          </div>
+        )}
+        {admin && page === 2 && (
+          <div className="columns">
+            <div className="stack">
+              {filter}
+              {data.companies
+                ?.filter((c) => match(c.name))
+                .map((c) => (
+                  <section key={c.id} className="stack">
+                    <h2>{c.name}</h2>
+                    <small>{c.id}</small>
+                    <div className="line">
+                      <span className="chip">
+                        {c.status !== "SUSPENDED" &&
+                        Date.parse(c.expiresAt) <= Date.now()
+                          ? "EXPIRED"
+                          : c.status}
+                      </span>
+                      {c._count.users} / {c.seats}
+                    </div>
+                    <small>
+                      {t("Tamat", "Expires")} · {date(c.expiresAt)}
+                    </small>
+                    <details>
+                      <summary>{t("Ubah lesen", "Change license")}</summary>
+                      {form(
+                        "license",
+                        licenseFields(c.seats, c.status),
+                        t("Tetapkan tempoh", "Set term"),
+                        { id: c.id },
+                      )}
+                    </details>
+                    {c.status !== "SUSPENDED" && (
+                      <button
+                        disabled={busy}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              t(
+                                "Gantung akses semua pengguna?",
+                                "Suspend access for all users?",
+                              ),
+                            )
+                          )
+                            void send("suspend", { id: c.id });
+                        }}
+                      >
+                        {t("Gantung", "Suspend")}
+                      </button>
+                    )}
+                  </section>
+                ))}
+            </div>
+            <section className="stack">
+              <h2>{t("Daftar syarikat", "Register company")}</h2>
+              {form(
+                "create",
+                <>
+                  <label>
+                    {t("Nama syarikat", "Company name")}
+                    <input name="name" required maxLength={100} />
+                  </label>
+                  <h2>{t("Pemilik", "Owner")}</h2>
+                  {loginFields}
+                  {licenseFields()}
+                </>,
+                t("Daftar", "Register"),
+              )}
+            </section>
+          </div>
+        )}
+        {owner && page === 2 && (
+          <div className="columns">
+            <section className="stack">
+              {filter}
+              {data.users
+                ?.filter((u) => match(u.login))
+                .map((u) => (
+                  <div className="line" key={u.login}>
+                    {u.login}
+                    <span className="chip">{u.role}</span>
+                    {u.role === "STAFF" && (
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          send(u.enabled ? "disable" : "enable", {
+                            login: u.login,
+                          })
+                        }
+                      >
+                        {u.enabled
+                          ? t("Nyahaktif", "Disable")
+                          : t("Aktifkan", "Enable")}
+                      </button>
+                    )}
+                  </div>
+                ))}
+            </section>
+            <section className="stack">
+              <h2>{t("Tambah staf", "Add staff")}</h2>
+              {form("invite", loginFields, t("Daftar staf", "Create staff"))}
+            </section>
+          </div>
+        )}
+        {owner && page === 3 && (
+          <section className="stack">
+            {filter}
+            {data.events
+              ?.filter((e) => match(e.actor + e.action + e.detail))
+              .map((e, i) => (
+                <div key={i} className="line">
+                  <div>
+                    <b>{e.action}</b> · {e.actor}
+                    <p>{e.detail}</p>
+                  </div>
+                  <small>{date(e.createdAt)}</small>
+                </div>
+              ))}
+          </section>
+        )}
+      </div>
+    </Frame>
+  );
 }
