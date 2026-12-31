@@ -21,18 +21,21 @@ enum Status {
 }
 
 model Tenant {
+  attendance Attendance[]
+  leave      Leave[]
+  payroll    Payroll[]
   journal    Journal[]
   closings   Closing[]
   clients    Client[]
   items      Product[]
   shifts     Shift[]
   operations Operation[]
-  id         String      @id @default(uuid())
+  id         String       @id @default(uuid())
   name       String
-  status     Status      @default(TRIAL)
+  status     Status       @default(TRIAL)
   expiresAt  DateTime
   seats      Int
-  createdAt  DateTime    @default(now())
+  createdAt  DateTime     @default(now())
   users      User[]
   events     Audit[]
 }
@@ -278,4 +281,41 @@ model Closing {
   createdAt DateTime @default(now())
 
   @@id([tenantId, day])
+}
+
+model Attendance {
+  id       String    @id @default(uuid())
+  tenantId String
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  employee String
+  start    DateTime  @default(now())
+  end      DateTime?
+
+  @@index([tenantId, employee])
+}
+
+model Leave {
+  id       String  @id @default(uuid())
+  tenantId String
+  tenant   Tenant  @relation(fields: [tenantId], references: [id])
+  employee String
+  start    String
+  end      String
+  reason   String
+  decision String?
+
+  @@index([tenantId, employee])
+}
+
+model Payroll {
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  employee   String
+  month      String
+  gross      Int
+  deductions Int
+  note       String
+  createdAt  DateTime @default(now())
+
+  @@id([tenantId, employee, month])
 }

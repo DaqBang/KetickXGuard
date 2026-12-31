@@ -313,6 +313,35 @@ async function main() {
   console.log(
     "PASS ledger posting, deposit allocation, reversal, bank reconciliation and close lock",
   );
+  await task("clockIn");
+  await task("clockIn", {}, 409);
+  await task("clockOut");
+  const leave = (
+    await task("leave", {
+      start: "2027-02-05",
+      end: "2027-02-06",
+      reason: "Test",
+    })
+  ).data.leave[0];
+  await task("decide", { id: leave.id, decision: "APPROVED" }, 403);
+  await action("decide", { id: leave.id, decision: "APPROVED" });
+  const pay = {
+    employee: prefix + "astaff",
+    month: "2027-01",
+    gross: 200000,
+    deductions: 15000,
+    note: "Test",
+  };
+  await action("payroll", pay);
+  await action("payroll", pay, 409);
+  await action("payroll", { ...pay, employee: prefix + "a" });
+  const own = (await call(staff.cookie, read)).data.payroll;
+  assert.equal(own.length, 1);
+  assert.equal(own[0].employee, pay.employee);
+  assert.equal((await call(other.cookie, read)).data.payroll.length, 0);
+  console.log(
+    "PASS attendance, leave, payslip privacy and duplicate payroll guard",
+  );
   await call(second.cookie, {
     type: "revoke",
     actor: prefix + "a",

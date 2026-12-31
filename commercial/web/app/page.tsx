@@ -1,4 +1,6 @@
 "use client";
+import { HR, type Personnel } from "./hr";
+import { Calendar } from "lucide-react";
 import { Books, type LedgerData } from "./books";
 import { BookOpen } from "lucide-react";
 import { pending, enqueue, remove, type Pending, type Offline } from "./outbox";
@@ -26,7 +28,8 @@ import {
 } from "lucide-react";
 import { Frame, Filter, brand, useDisplay } from "./ui";
 type Account = { login: string; role: string; enabled: boolean };
-type Workspace = RetailData &
+type Workspace = Personnel &
+  RetailData &
   LedgerData & {
     offline?: Offline;
     days?: Day[];
@@ -293,6 +296,8 @@ export default function Home() {
     ]);
   const booksPage = pages.length;
   if (owner) pages.push([<BookOpen />, t("Akaun", "Accounts")]);
+  const hrPage = pages.length;
+  if (!admin) pages.push([<Calendar />, "HR"]);
   function form(
     type: string,
     fields: ReactNode,
@@ -486,6 +491,9 @@ export default function Home() {
             busy={busy}
             send={send}
           />
+        )}
+        {!admin && page === hrPage && (
+          <HR data={data} t={t} busy={busy} send={send} />
         )}
         {owner && page === clientsPage && (
           <CRM

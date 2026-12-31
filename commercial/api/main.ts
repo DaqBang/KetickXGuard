@@ -1,3 +1,4 @@
+import { hr, hrTypes, hrView } from "./hr";
 import { balances, books, post } from "./books";
 import { offline } from "./factor";
 import { summary, approve } from "./owner";
@@ -60,6 +61,7 @@ async function view(tx: Tx, u: Actor, sid: string) {
   const base = {
     offline: u.tenantId ? offline(u) : undefined,
     ...(await retailView(tx, u)),
+    ...(await hrView(tx, u)),
     ...(await balances(tx, u)),
     ...(await summary(tx, u)),
     ...(await alerts(tx, u)),
@@ -204,6 +206,7 @@ class Access {
           } else if (retailTypes.includes(String(b.type)))
             await retail(tx, u, b);
           else if (stockTypes.includes(String(b.type))) await stock(tx, u, b);
+          else if (hrTypes.includes(String(b.type))) await hr(tx, u, b);
           else if (b.type === "review") await review(tx, u, b);
           else if (b.type === "journal" || b.type === "seal")
             await books(tx, u, b);
