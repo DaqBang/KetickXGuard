@@ -1,3 +1,11 @@
+[![CI](https://github.com/DaqBang/KetickXGuard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DaqBang/KetickXGuard/actions/workflows/ci.yml)
+
+## Fasa 21 · Ujian automatik
+
+Gunakan Node.js 24 dan jalankan `npm test` di root untuk v6 dan SQLite. Dalam `commercial/`, jalankan `npm ci`, `npm run generate`, `npm run check` dan `npm run build`. Gunakan PostgreSQL sementara yang kosong untuk setiap suite. Tetapkan `DATABASE_URL` ujian, `KX_FACTOR_KEY` rawak 32 bait dalam heksadesimal, `KX_TEST=isolated`, `ORIGIN=http://127.0.0.1:3000` dan `NEXT_TELEMETRY_DISABLED=1`.
+
+Ikut [panduan migrasi, ujian API, Playwright dan penyelesaian masalah](docs/TESTING.md) untuk menjalankan kedua-dua suite. Jika API gagal, semak port 4010 dan respons `/api/ready`. Cadangan perlindungan main ialah **Final CI Status**. Lihat [skop dan had CI](docs/PHASE-21-CI.md). Keputusan CI sahaja tidak mengesahkan kesediaan produksi atau pematuhan.
+
 > [Pemasangan aplikasi komersial Next.js, NestJS dan PostgreSQL](commercial/README.md)
 
 > **Pelan komersial** · [Audit dan roadmap 20 fasa](docs/ROADMAP.md). Panduan di bawah khusus untuk pilot SQLite.

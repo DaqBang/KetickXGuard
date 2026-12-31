@@ -18,7 +18,7 @@ async function call(
     body: JSON.stringify(body),
   });
   const data = await response.json();
-  assert.equal(response.status, status, JSON.stringify(data));
+  assert.equal(response.status, status, (body as {type:string}).type);
   return {
     data,
     cookie: response.headers.get("set-cookie")?.split(";")[0] || "",
@@ -53,6 +53,7 @@ async function main() {
     call("", { type: "login", login: prefix + suffix, password });
   await call("", read, 401);
   await call("", read, 403, "https://invalid.example");
+  await call("", { type: "login", login: prefix + "a", password: random() }, 401);
   const owner = await login("a"),
     staff = await login("astaff"),
     other = await login("b");
@@ -262,6 +263,11 @@ async function main() {
     (e: { rule: string }) => e.rule === "repeated",
   );
   assert.equal(alert.count, 3);
+  const adjustment = snapshot.data.alerts.find(
+    (e: { rule: string }) => e.rule === "count",
+  );
+  assert.equal(adjustment.value, -3);
+  await task("review", { id: alert.operationId, result: "blocked" }, 403);
   assert.equal(finished.data.alerts, undefined);
   await action("review", { id: alert.operationId, result: "checked" });
   await action("review", { id: alert.operationId, result: "again" }, 400);
@@ -293,6 +299,9 @@ async function main() {
         (r.credit === name ? r.value : 0),
       0,
     );
+  assert(rows.every((r) => r.value > 0 && r.debit && r.credit && r.debit !== r.credit));
+  const accounts = new Set(rows.flatMap((r) => [r.debit, r.credit]));
+  assert.equal([...accounts].reduce((sum, account) => sum + net(account), 0), 0);
   assert.equal(net("Bank"), 0);
   assert.equal(net("Receivables"), 25000);
   assert.equal(net("Deposits"), 0);
@@ -482,6 +491,9 @@ async function main() {
   const accepted = await signin(nextCode);
   await signin(nextCode, 401);
   const recovered = await signin(confirmed.data.recovery);
+  const afterRecovery = await db.user.findUniqueOrThrow({ where: { login: fields.login } });
+  assert.equal(afterRecovery.recovery, null);
+  assert.equal(afterRecovery.factor, null);
   await call(accepted.cookie, read, 401);
   assert.equal(recovered.data.mfa, false);
   await call(account.cookie, read, 401);
