@@ -1,3 +1,4 @@
+import { balances, books, post } from "./books";
 import { offline } from "./factor";
 import { summary, approve } from "./owner";
 import { alerts, evaluate, review } from "./guardian";
@@ -59,6 +60,7 @@ async function view(tx: Tx, u: Actor, sid: string) {
   const base = {
     offline: u.tenantId ? offline(u) : undefined,
     ...(await retailView(tx, u)),
+    ...(await balances(tx, u)),
     ...(await summary(tx, u)),
     ...(await alerts(tx, u)),
     ...(await jobsView(tx, u)),
@@ -203,11 +205,14 @@ class Access {
             await retail(tx, u, b);
           else if (stockTypes.includes(String(b.type))) await stock(tx, u, b);
           else if (b.type === "review") await review(tx, u, b);
+          else if (b.type === "journal" || b.type === "seal")
+            await books(tx, u, b);
           else if (b.type === "approve") await approve(tx, u, b);
           else if (jobTypes.includes(String(b.type))) await job(tx, u, b);
           else if (docs.includes(String(b.type))) await documents(tx, u, b);
           else if (b.type !== "read") await manage(tx, u, b);
           await evaluate(tx, u, b);
+          await post(tx, u, b);
           return view(tx, u, sid);
         },
         { isolationLevel: "Serializable" },

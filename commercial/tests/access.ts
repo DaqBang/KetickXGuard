@@ -279,6 +279,40 @@ async function main() {
   await action("approve", { id: jobId });
   await action("approve", { id: jobId }, 400);
   console.log("PASS net register reconciliation and owner-only approval");
+  const rows = snapshot.data.ledger as {
+    value: number;
+    debit: string;
+    credit: string;
+  }[];
+  const net = (name: string) =>
+    rows.reduce(
+      (v, r) =>
+        v +
+        (r.debit === name ? r.value : 0) -
+        (r.credit === name ? r.value : 0),
+      0,
+    );
+  assert.equal(net("Bank"), 0);
+  assert.equal(net("Receivables"), 25000);
+  assert.equal(net("Deposits"), 0);
+  assert.equal(net("Inventory"), 2000);
+  assert.equal(net("Sales"), 0);
+  assert.equal(net("Service income"), -75000);
+  const j = {
+    day: "2025-01-01",
+    value: 5000,
+    debit: "Bank",
+    credit: "Capital",
+    memo: "Initial",
+  };
+  await action("journal", { ...j, credit: "Bank" }, 400);
+  await action("journal", j);
+  await action("seal", { day: j.day, balance: 4999 }, 400);
+  await action("seal", { day: j.day, balance: 5000 });
+  await action("journal", j, 400);
+  console.log(
+    "PASS ledger posting, deposit allocation, reversal, bank reconciliation and close lock",
+  );
   await call(second.cookie, {
     type: "revoke",
     actor: prefix + "a",

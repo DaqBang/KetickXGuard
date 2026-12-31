@@ -1,4 +1,6 @@
 "use client";
+import { Books, type LedgerData } from "./books";
+import { BookOpen } from "lucide-react";
 import { pending, enqueue, remove, type Pending, type Offline } from "./outbox";
 import { money } from "./ui";
 import { Overview, type Day } from "./overview";
@@ -24,39 +26,40 @@ import {
 } from "lucide-react";
 import { Frame, Filter, brand, useDisplay } from "./ui";
 type Account = { login: string; role: string; enabled: boolean };
-type Workspace = RetailData & {
-  offline?: Offline;
-  days?: Day[];
-  alerts?: Alert[];
-  jobs?: Job[];
-  link?: string;
-  shared?: string;
-  documents?: Doc[];
-  mfa: boolean;
-  secret?: string;
-  recovery?: string;
-  companies?: {
-    id: string;
-    name: string;
-    status: string;
-    expiresAt: string;
-    seats: number;
-    _count: { users: number };
-  }[];
-  login: string;
-  role: string;
-  company?: string;
-  seats?: number;
-  expires?: string;
-  users?: Account[];
-  sessions: { current: boolean; ref: string; created: string }[];
-  events?: {
-    actor: string;
-    action: string;
-    detail: string;
-    createdAt: string;
-  }[];
-};
+type Workspace = RetailData &
+  LedgerData & {
+    offline?: Offline;
+    days?: Day[];
+    alerts?: Alert[];
+    jobs?: Job[];
+    link?: string;
+    shared?: string;
+    documents?: Doc[];
+    mfa: boolean;
+    secret?: string;
+    recovery?: string;
+    companies?: {
+      id: string;
+      name: string;
+      status: string;
+      expiresAt: string;
+      seats: number;
+      _count: { users: number };
+    }[];
+    login: string;
+    role: string;
+    company?: string;
+    seats?: number;
+    expires?: string;
+    users?: Account[];
+    sessions: { current: boolean; ref: string; created: string }[];
+    events?: {
+      actor: string;
+      action: string;
+      detail: string;
+      createdAt: string;
+    }[];
+  };
 function date(s: string) {
   return new Date(s).toLocaleString("en-MY", {
     timeZone: "Asia/Kuala_Lumpur",
@@ -288,6 +291,8 @@ export default function Home() {
       <ShieldCheck />,
       "Guardian · " + data.alerts?.filter((a) => !a.result).length,
     ]);
+  const booksPage = pages.length;
+  if (owner) pages.push([<BookOpen />, t("Akaun", "Accounts")]);
   function form(
     type: string,
     fields: ReactNode,
@@ -471,6 +476,16 @@ export default function Home() {
         )}
         {owner && page === guardianPage && (
           <Guardian alerts={data.alerts || []} t={t} busy={busy} send={send} />
+        )}
+        {owner && page === booksPage && (
+          <Books
+            accounts={data.accounts}
+            ledger={data.ledger}
+            closing={data.closing}
+            t={t}
+            busy={busy}
+            send={send}
+          />
         )}
         {owner && page === clientsPage && (
           <CRM
