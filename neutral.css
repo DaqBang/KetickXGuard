@@ -1,0 +1,66 @@
+/* Preserve contrast in the original dark local edition. */
+@media screen {
+  html body,
+  html body header,
+  html body nav,
+  body #security-overlay,
+  body [class*="bg-slate-9"],
+  body [class*="bg-[#0"] {
+    background-color: #1c2421 !important;
+  }
+  body .glass,
+  body .input-style,
+  body .pin-input,
+  body [class*="bg-slate-8"] {
+    background: #27322e !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-color: #46544e !important;
+  }
+  body
+    :is(
+      .btn-blue,
+      .btn-green,
+      .tab-active,
+      [class*="bg-blue-6"],
+      [class*="bg-blue-5"],
+      [class*="bg-indigo-6"],
+      [class*="bg-purple-6"]
+    ) {
+    background: #176b50 !important;
+    color: #fff !important;
+    box-shadow: none !important;
+  }
+  body
+    :is(
+      .module-item i,
+      .nav-btn.active,
+      [class*="text-blue-"],
+      [class*="text-cyan-"],
+      [class*="text-purple-"],
+      [class*="text-indigo-"]
+    ) {
+    color: #8ecfb0 !important;
+  }
+  body
+    :is(
+      .label,
+      .btn,
+      [class*="text-[7px]"],
+      [class*="text-[8px]"],
+      [class*="text-[9px]"]
+    ) {
+    font-size: 12px !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+  }
+  body :is(.label, .text-slate-500, .text-slate-600) {
+    color: #acbdb5 !important;
+  }
+  body :is(.glass, .btn, .input-style, .pin-input) {
+    border-radius: 9px !important;
+  }
+  body :is(.risk-high, .risk-medium, .risk-low) {
+    background-image: none !important;
+  }
+}

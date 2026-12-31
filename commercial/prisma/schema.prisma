@@ -1,0 +1,327 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PLATFORM
+  OWNER
+  STAFF
+}
+
+enum Status {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+}
+
+model Tenant {
+  parentId    String?
+  parent      Tenant?      @relation("Branches", fields: [parentId], references: [id], onDelete: Restrict)
+  branches    Tenant[]     @relation("Branches")
+  branchLimit Int          @default(0)
+  attendance  Attendance[]
+  leave       Leave[]
+  payroll     Payroll[]
+  journal     Journal[]
+  closings    Closing[]
+  clients     Client[]
+  items       Product[]
+  shifts      Shift[]
+  operations  Operation[]
+  id          String       @id @default(uuid())
+  name        String
+  status      Status       @default(TRIAL)
+  expiresAt   DateTime
+  seats       Int
+  createdAt   DateTime     @default(now())
+  users       User[]
+  events      Audit[]
+
+  @@index([parentId])
+}
+
+model User {
+  id           String    @id @default(uuid())
+  tenantId     String?
+  tenant       Tenant?   @relation(fields: [tenantId], references: [id])
+  login        String    @unique
+  role         Role
+  hash         String
+  factor       String?
+  pending      String?
+  pendingUntil DateTime?
+  lastStep     BigInt?
+  recovery     String?
+  enabled      Boolean   @default(true)
+  sessions     Session[]
+  createdAt    DateTime  @default(now())
+
+  @@index([tenantId])
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId])
+}
+
+model Audit {
+  id        String   @id @default(uuid())
+  tenantId  String?
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  actor     String
+  action    String
+  detail    String
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+model Product {
+  reserve   Int        @default(0)
+  purchases Purchase[]
+  serials   Serial[]
+  tenantId  String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  sku       String
+  name      String
+  price     Int
+  stock     Int
+  minimum   Int
+  moves     Movement[]
+
+  @@id([tenantId, sku])
+}
+
+model Shift {
+  id         String      @default(uuid())
+  tenantId   String
+  tenant     Tenant      @relation(fields: [tenantId], references: [id])
+  cashier    String
+  opened     DateTime    @default(now())
+  closed     DateTime?
+  opening    Int
+  expected   Int
+  counted    Int?
+  operations Operation[]
+
+  @@id([tenantId, id])
+}
+
+model Operation {
+  alert     Alert?
+  id        String
+  tenantId  String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  shiftId   String?
+  shift     Shift?     @relation(fields: [tenantId, shiftId], references: [tenantId, id])
+  actor     String
+  kind      String
+  cash      Int
+  card      Int
+  qr        Int
+  lines     Json
+  reason    String
+  original  String?
+  signature String
+  createdAt DateTime   @default(now())
+  moves     Movement[]
+
+  @@id([tenantId, id])
+  @@unique([tenantId, original])
+  @@index([tenantId, createdAt])
+}
+
+model Movement {
+  tenantId    String
+  operationId String
+  operation   Operation @relation(fields: [tenantId, operationId], references: [tenantId, id])
+  sku         String
+  product     Product   @relation(fields: [tenantId, sku], references: [tenantId, sku])
+  units       Int
+
+  @@id([tenantId, operationId, sku])
+}
+
+model Purchase {
+  tenantId  String
+  id        String
+  sku       String
+  product   Product  @relation(fields: [tenantId, sku], references: [tenantId, sku])
+  supplier  String
+  units     Int
+  received  Int      @default(0)
+  cost      Int
+  createdAt DateTime @default(now())
+
+  @@id([tenantId, id])
+}
+
+model Serial {
+  tenantId   String
+  serial     String
+  sku        String
+  product    Product @relation(fields: [tenantId, sku], references: [tenantId, sku])
+  purchaseId String
+  location   String
+  sale       String?
+
+  @@id([tenantId, serial])
+  @@index([tenantId, sku, location])
+}
+
+model Client {
+  portalHash   String?    @unique
+  portalExpiry DateTime?
+  tenantId     String
+  tenant       Tenant     @relation(fields: [tenantId], references: [id])
+  id           String     @default(uuid())
+  name         String
+  contact      String
+  followUp     String?
+  documents    Document[]
+
+  @@id([tenantId, id])
+  @@unique([tenantId, contact])
+}
+
+model Document {
+  job         Job?
+  tenantId    String
+  id          String
+  clientId    String
+  client      Client    @relation(fields: [tenantId, clientId], references: [tenantId, id])
+  number      Int       @unique @default(autoincrement())
+  description String
+  amount      Int
+  paid        Int       @default(0)
+  invoiced    DateTime?
+  createdAt   DateTime  @default(now())
+  payments    Payment[]
+
+  @@id([tenantId, id])
+}
+
+model Payment {
+  tenantId   String
+  id         String
+  documentId String
+  document   Document @relation(fields: [tenantId, documentId], references: [tenantId, id])
+  amount     Int
+  method     String
+  actor      String
+  original   String?
+  createdAt  DateTime @default(now())
+
+  @@id([tenantId, id])
+  @@unique([tenantId, original])
+}
+
+model Job {
+  approvedAt DateTime?
+  tenantId   String
+  id         String
+  documentId String
+  document   Document  @relation(fields: [tenantId, documentId], references: [tenantId, id])
+  technician String
+  day        String
+  stage      Int       @default(0)
+  evidence   String?
+  warranty   String?
+  cost       Int       @default(0)
+  materials  Json
+
+  @@id([tenantId, id])
+  @@unique([tenantId, documentId])
+}
+
+model Alert {
+  tenantId    String
+  operationId String
+  operation   Operation @relation(fields: [tenantId, operationId], references: [tenantId, id])
+  rule        String
+  value       Int
+  count       Int
+  createdAt   DateTime  @default(now())
+  result      String?
+  reviewedBy  String?
+  reviewedAt  DateTime?
+
+  @@id([tenantId, operationId])
+  @@index([tenantId, createdAt])
+}
+
+model Journal {
+  tenantId  String
+  source    String
+  entry     Int
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  day       String
+  debit     String
+  credit    String
+  value     Int
+  memo      String
+  actor     String
+  createdAt DateTime @default(now())
+
+  @@id([tenantId, source, entry])
+  @@index([tenantId, day])
+}
+
+model Closing {
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  day       String
+  balance   Int
+  actor     String
+  createdAt DateTime @default(now())
+
+  @@id([tenantId, day])
+}
+
+model Attendance {
+  id       String    @id @default(uuid())
+  tenantId String
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  employee String
+  start    DateTime  @default(now())
+  end      DateTime?
+
+  @@index([tenantId, employee])
+}
+
+model Leave {
+  id       String  @id @default(uuid())
+  tenantId String
+  tenant   Tenant  @relation(fields: [tenantId], references: [id])
+  employee String
+  start    String
+  end      String
+  reason   String
+  decision String?
+
+  @@index([tenantId, employee])
+}
+
+model Payroll {
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+  employee   String
+  month      String
+  gross      Int
+  deductions Int
+  note       String
+  createdAt  DateTime @default(now())
+
+  @@id([tenantId, employee, month])
+}

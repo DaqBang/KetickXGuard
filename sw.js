@@ -1,9 +1,9 @@
 // KETICK OS service worker — app shell offline.
 // Fail sendiri: network-first (sentiasa versi terkini bila online).
 // CDN (tailwind, fontawesome, chart.js...): stale-while-revalidate.
-const CACHE = 'ketick-v1';
+const CACHE = 'ketick-v2';
 const SHELL = [
-    './', './index.html', './core.js', './core.css', './ketick-db.js', './manifest.json', './icon.svg',
+    './', './index.html', './core.js', './core.css', './neutral.css', './ketick-db.js', './manifest.json', './icon.svg',
     './setup.html', './setting.html', './staff.html',
     './pos/index.html', './sales/index.html', './stock/index.html', './my-invoice/index.html', './contact/index.html',
     './accounting/index.html', './bank/index.html', './report/index.html', './HR/index.html',
@@ -20,7 +20,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
     const req = e.request;
-    if (req.method !== 'GET') return;
+    if (req.method !== 'GET' || new URL(req.url).pathname === '/api') return;
     const url = new URL(req.url);
 
     if (url.origin === location.origin) {
@@ -45,3 +45,4 @@ self.addEventListener('fetch', (e) => {
         })
     );
 });
+
