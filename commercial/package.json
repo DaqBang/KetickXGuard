@@ -36,8 +36,12 @@
     "api": "node --import tsx api/main.ts",
     "check": "tsc && tsc -p web",
     "bootstrap": "node --import tsx api/bootstrap.ts",
-    "test": "node --import tsx tests/sandbox.ts && node --import tsx tests/access.ts",
+    "test": "node --import tsx tests/sandbox.ts && node --import tsx tests/access.ts && node --import tsx tests/concurrency.ts",
     "recover": "node --import tsx api/recover.ts",
     "sandbox": "node --import tsx api/sandbox.ts"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "mysql2": "3.27.0"
   }
 }

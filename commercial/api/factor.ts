@@ -5,7 +5,10 @@ import { UnauthorizedException } from "@nestjs/common";
 import { audit, digest, valid, matches, Tx, hash } from "./db";
 import type { User } from "../generated/client";
 const key = Buffer.from(process.env.KX_FACTOR_KEY || "", "hex");
-if (key.length !== 32)
+if (
+  !/^[a-f0-9]{64}$/i.test(process.env.KX_FACTOR_KEY || "") ||
+  key.length !== 32
+)
   throw Error("KX_FACTOR_KEY must be 32 random bytes encoded as hex");
 function seal(value: string, owner: string) {
   const nonce = randomBytes(12);

@@ -1,5 +1,6 @@
 # KetickXGuard • Commercial
 
+Rujuk [semakan pelepasan dan rollback](../docs/RELEASE.md) sebelum pemasangan awam.
 Pelaksanaan berperingkat [roadmap](../docs/ROADMAP.md). Projek ini menggunakan pangkalan data baharu. Jangan import pengguna atau PIN daripada localStorage.
 
 ## Mula secara tempatan

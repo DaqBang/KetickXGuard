@@ -119,6 +119,33 @@ export default function Home() {
     await remove(o, id);
     list((rows) => rows.filter((row) => row.key !== id));
   }
+  useEffect(() => {
+    if (!data?.login) return;
+    let timer: number;
+    const logout = () => {
+      set(undefined);
+      select(0);
+      search("");
+      fail("");
+      void fetch("/api/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "logout" }),
+      }).catch(() => {});
+    };
+    const arm = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(logout, 30 * 60 * 1000);
+    };
+    arm();
+    window.addEventListener("pointerdown", arm);
+    window.addEventListener("keydown", arm);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", arm);
+      window.removeEventListener("keydown", arm);
+    };
+  }, [data?.login]);
   const lock = useRef(false);
   async function send(type: string, values: Record<string, unknown> = {}) {
     if (lock.current) return false;

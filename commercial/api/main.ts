@@ -15,6 +15,7 @@ import { manage } from "./licensing";
 import "reflect-metadata";
 import {
   Controller,
+  Get,
   Module,
   Post,
   Req,
@@ -125,6 +126,15 @@ async function view(
 }
 @Controller("api")
 class Access {
+  @Get("ready")
+  async readiness() {
+    try {
+      await db.tenant.findFirst({ select: { id: true } });
+      return { ready: true };
+    } catch {
+      throw new HttpException("Database unavailable", 503);
+    }
+  }
   @Post("workspace")
   async workspace(
     @Req() req: Request,
@@ -134,7 +144,9 @@ class Access {
     res.setHeader("Cache-Control", "no-store");
     if (req.headers.origin !== origin || !req.is("application/json"))
       throw new ForbiddenException();
-    valid(b && typeof b.type === "string");
+    valid(b && typeof b.type === "string" && !Array.isArray(b));
+    if (Buffer.byteLength(JSON.stringify(b)) > 65536)
+      throw new HttpException("Request too large", 413);
     if (b.type === "portal") return portal(b.token);
     const sid = digest(
       req.headers.cookie?.match(/(?:^|; )kx_session=([a-f0-9]{64})/)?.[1] || "",
@@ -246,7 +258,15 @@ class Access {
       return result;
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new ConflictException();
+      const code =
+        e && typeof e === "object" && "code" in e ? String(e.code) : "";
+      if (["P2002", "P2025", "P2034", "P2003", "P2004"].includes(code))
+        throw new ConflictException();
+      console.error(
+        "Workspace transaction failed",
+        /^P[0-9]{4}$/.test(code) ? code : "internal",
+      );
+      throw new HttpException("Workspace unavailable", 503);
     }
   }
 }
