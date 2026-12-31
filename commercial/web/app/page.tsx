@@ -3,7 +3,7 @@ import {useState,useEffect,useRef,ReactNode} from 'react'
 import {LayoutDashboard,Users,History,Monitor,RefreshCw} from 'lucide-react'
 import {Frame,Filter,brand,useDisplay} from './ui'
 type Account={login:string,role:string,enabled:boolean}
-type Workspace={login:string,role:string,company?:string,seats?:number,expires?:string,users?:Account[],sessions:{current:boolean,ref:string,created:string}[],events?:{actor:string,action:string,detail:string,createdAt:string}[]}
+type Workspace={companies?:{id:string,name:string,status:string,expiresAt:string,seats:number,_count:{users:number}}[],login:string,role:string,company?:string,seats?:number,expires?:string,users?:Account[],sessions:{current:boolean,ref:string,created:string}[],events?:{actor:string,action:string,detail:string,createdAt:string}[]}
 function date(s:string){return new Date(s).toLocaleString('en-MY',{timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium',timeStyle:'short'})}
 export default function Home(){
  const {t,controls}=useDisplay()
@@ -33,6 +33,16 @@ export default function Home(){
  const owner=data.role==='OWNER'
  const pages:[ReactNode,string][]=[[<LayoutDashboard/>,t('Ringkasan','Overview')],[<Monitor/>,t('Sesi','Sessions')]]
  if(owner)pages.push([<Users/>,t('Pasukan','Team')],[<History/>,t('Jejak audit','Audit trail')])
+ const admin=data.role==='PLATFORM'
+ if(admin)pages.push([<Users/>,t('Syarikat','Companies')])
+ function form(type:string,fields:ReactNode,title:string,extra:Record<string,string>={}){
+  return <form className="stack" onSubmit={async e=>{e.preventDefault();const f=e.currentTarget;if(await send(type,{...Object.fromEntries(new FormData(f)),...extra}))f.reset()}}>{fields}<button disabled={busy} className="primary">{title}</button></form>
+ }
+ function licenseFields(seats=3,status='TRIAL'){
+  return <><label>{t('Lesen','License')}<select name="status" defaultValue={status==='ACTIVE'?'ACTIVE':'TRIAL'}><option value="TRIAL">{t('Percubaan','Trial')}</option><option value="ACTIVE">{t('Aktif','Active')}</option></select></label>
+  <label>{t('Had pengguna','User limit')}<input name="seats" type="number" min="1" max="1000" defaultValue={seats} required/></label>
+  <label>{t('Tempoh baharu dari hari ini (hari)','New term starting today (days)')}<input name="days" type="number" min="1" max="3660" defaultValue={14} required/></label></>
+ }
  const filter=<Filter t={t} value={query} change={search}/>
  const match=(text:string)=>text.toLowerCase().includes(query.trim().toLowerCase())
  const sessions=<section className="stack"><h2>{t('Sesi aktif','Active sessions')}</h2>{data.sessions.map(s=><div className="line" key={s.ref}>{date(s.created)}{s.current?<span className="chip">{t('Semasa','Current')}</span>:<button disabled={busy} onClick={()=>send('revoke',{ref:s.ref})}>{t('Tamatkan','Revoke')}</button>}</div>)}</section>
@@ -40,7 +50,15 @@ export default function Home(){
  <div className="stack">{notice}<div className="flex flex-wrap justify-between gap-3 items-center"><h2>{data.company||'KetickXGuard'}</h2><button disabled={busy} onClick={()=>send('read')}><RefreshCw/>{t('Muat semula','Refresh')}</button></div>
  {page===0&&<div className="columns"><section className="stack"><h2>{t('Akaun','Account')}</h2><div className="line">{t('Peranan','Role')}<span className="chip">{data.role}</span></div>{data.expires&&<div className="line">{t('Tamat lesen','License expiry')}{date(data.expires)}</div>}{owner&&<div className="line">{t('Pengguna aktif','Active users')}<b>{data.users?.filter(u=>u.enabled).length} / {data.seats}</b></div>}</section>{sessions}</div>}
  {page===1&&sessions}
- {owner&&page===2&&<section className="stack">{filter}{data.users?.filter(u=>match(u.login)).map(u=><div className="line" key={u.login}>{u.login}<span className="chip">{u.role}</span></div>)}</section>}
+ {admin&&page===0&&<div className="columns"><section className="stack"><h2>{t('Lesen syarikat','Company licenses')}</h2>{['ACTIVE','TRIAL','SUSPENDED','EXPIRED'].map(status=><div key={status} className="line">{status}<b>{data.companies?.filter(c=>(c.status!=='SUSPENDED'&&Date.parse(c.expiresAt)<=Date.now()?'EXPIRED':c.status)===status).length}</b></div>)}<button onClick={()=>select(2)}>{t('Urus syarikat','Manage companies')}</button></section></div>}
+ {admin&&page===2&&<div className="columns"><div className="stack">{filter}{data.companies?.filter(c=>match(c.name)).map(c=><section key={c.id} className="stack"><h2>{c.name}</h2>
+ <div className="line"><span className="chip">{c.status!=='SUSPENDED'&&Date.parse(c.expiresAt)<=Date.now()?'EXPIRED':c.status}</span>{c._count.users} / {c.seats}</div>
+ <small>{t('Tamat','Expires')} · {date(c.expiresAt)}</small>
+ <details><summary>{t('Ubah lesen','Change license')}</summary>{form('license',licenseFields(c.seats,c.status),t('Tetapkan tempoh','Set term'),{id:c.id})}</details>
+ {c.status!=='SUSPENDED'&&<button disabled={busy} onClick={()=>{if(confirm(t('Gantung akses semua pengguna?','Suspend access for all users?')))void send('suspend',{id:c.id})}}>{t('Gantung','Suspend')}</button>}</section>)}</div>
+ <section className="stack"><h2>{t('Daftar syarikat','Register company')}</h2>{form('create',<><label>{t('Nama syarikat','Company name')}<input name="name" required maxLength={100}/></label><h2>{t('Pemilik','Owner')}</h2>{loginFields}{licenseFields()}</>,t('Daftar','Register'))}</section></div>}
+ {owner&&page===2&&<div className="columns"><section className="stack">{filter}{data.users?.filter(u=>match(u.login)).map(u=><div className="line" key={u.login}>{u.login}<span className="chip">{u.role}</span>{u.role==='STAFF'&&<button disabled={busy} onClick={()=>send(u.enabled?'disable':'enable',{login:u.login})}>{u.enabled?t('Nyahaktif','Disable'):t('Aktifkan','Enable')}</button>}</div>)}</section>
+ <section className="stack"><h2>{t('Tambah staf','Add staff')}</h2>{form('invite',loginFields,t('Daftar staf','Create staff'))}</section></div>}
  {owner&&page===3&&<section className="stack">{filter}{data.events?.filter(e=>match(e.actor+e.action+e.detail)).map((e,i)=><div key={i} className="line"><div><b>{e.action}</b> · {e.actor}<p>{e.detail}</p></div><small>{date(e.createdAt)}</small></div>)}</section>}
  </div></Frame>
 }

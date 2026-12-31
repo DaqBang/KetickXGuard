@@ -1,3 +1,4 @@
+import {manage} from './licensing'
 import 'reflect-metadata'
 import {Controller,Module,Post,Req,Res,Body,UnauthorizedException,ForbiddenException,HttpException,ConflictException} from '@nestjs/common'
 import {NestFactory} from '@nestjs/core'
@@ -75,7 +76,7 @@ class Access{
      valid(target)
      await tx.session.delete({where:{id:target.id}})
      await audit(tx,u.login,u.tenantId,'REVOKE','')
-    }else if(b.type!=='read')throw new ForbiddenException()
+    }else if(b.type!=='read')await manage(tx,u,b)
     return view(tx,u,sid)
    },{isolationLevel:'Serializable'})
   }catch(e){
