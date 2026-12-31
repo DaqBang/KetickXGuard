@@ -131,6 +131,43 @@ async function main() {
   console.log(
     "PASS checkout, split tender, idempotency, stock, shift reconciliation, void and full refund",
   );
+  const purchaseId = crypto.randomUUID();
+  await action("order", {
+    key: purchaseId,
+    sku,
+    supplier: "Vendor",
+    cost: 1000,
+    qty: 2,
+  });
+  await action("receive", { purchaseId, sku, qty: 1, serials: ["A"] });
+  await action("receive", { purchaseId, sku, qty: 1, serials: ["A"] }, 409);
+  const incoming = await action("receive", {
+    purchaseId,
+    sku,
+    qty: 1,
+    serials: ["B"],
+  });
+  assert.equal(incoming.data.products[0].reserve, 2);
+  await action("receive", { purchaseId, sku, qty: 1 }, 400);
+  await action("transfer", { sku, from: "STORE", qty: 1 }, 400);
+  await action("transfer", { sku, from: "STORE", qty: 2, serials: ["A", "B"] });
+  await action("count", { sku, qty: 1, expected: 5, reason: "test" }, 400);
+  await action("count", { sku, qty: 2, expected: 5, reason: "test" });
+  const tracked = { ...sale, key: crypto.randomUUID(), shiftId: secondShift };
+  await action("sale", tracked, 400);
+  await action("sale", {
+    ...tracked,
+    items: [{ sku, price: 12500, qty: 2, serials: ["A", "B"] }],
+  });
+  const returned = await action("void", {
+    shiftId: secondShift,
+    original: tracked.key,
+    reason: "Test",
+  });
+  assert.equal(returned.data.serials.length, 2);
+  console.log(
+    "PASS PO, partial receipt, duplicate serial, transfer, physical count and serial reversal",
+  );
   await call(second.cookie, {
     type: "revoke",
     actor: prefix + "a",

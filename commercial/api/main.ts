@@ -1,3 +1,4 @@
+import { stock, stockTypes } from "./stock";
 import { retail, retailTypes, retailView } from "./retail";
 import { security, verify } from "./factor";
 import { manage } from "./licensing";
@@ -184,6 +185,7 @@ class Access {
             await audit(tx, u.login, u.tenantId, "REVOKE", "");
           } else if (retailTypes.includes(String(b.type)))
             await retail(tx, u, b);
+          else if (stockTypes.includes(String(b.type))) await stock(tx, u, b);
           else if (b.type !== "read") await manage(tx, u, b);
           return view(tx, u, sid);
         },

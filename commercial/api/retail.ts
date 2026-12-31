@@ -1,8 +1,16 @@
+import { integer, text } from "./values";
+import { serials, checkUnits } from "./stock";
 import { ForbiddenException, ConflictException } from "@nestjs/common";
 import type { User } from "../generated/client";
 import { valid, Tx, digest, audit } from "./db";
 
-type Line = { sku: string; name: string; price: number; qty: number };
+type Line = {
+  serials?: string[];
+  sku: string;
+  name: string;
+  price: number;
+  qty: number;
+};
 export const retailTypes = [
   "product",
   "open",
@@ -16,6 +24,20 @@ export async function retailView(tx: Tx, u: User) {
   const tenantId = u.tenantId;
   const scope = u.role === "OWNER" ? {} : { actor: u.login };
   return {
+    serials: await tx.serial.findMany({
+      where: {
+        tenantId,
+        location: { in: u.role === "OWNER" ? ["STORE", "POS"] : ["POS"] },
+      },
+      select: { sku: true, serial: true, location: true },
+    }),
+    purchases:
+      u.role === "OWNER"
+        ? await tx.purchase.findMany({
+            where: { tenantId },
+            orderBy: { createdAt: "desc" },
+          })
+        : undefined,
     products: await tx.product.findMany({
       where: { tenantId },
       orderBy: { name: "asc" },
@@ -43,16 +65,6 @@ export async function retailView(tx: Tx, u: User) {
       },
     }),
   };
-}
-export function integer(v: unknown, min = 0, max = 1000000000) {
-  valid(
-    typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max,
-  );
-  return v;
-}
-export function text(v: unknown) {
-  valid(typeof v === "string" && v.trim() && v.length <= 120);
-  return v.trim();
 }
 export async function retail(tx: Tx, u: User, b: Record<string, unknown>) {
   if (!u.tenantId) throw new ForbiddenException();
@@ -124,7 +136,15 @@ export async function retail(tx: Tx, u: User, b: Record<string, unknown>) {
           valid(
             product && product.stock >= qty && product.price === item.price,
           );
-          lines.push({ sku, name: product.name, price: product.price, qty });
+          const codes = serials(item.serials ?? []);
+          await checkUnits(tx, tenantId, sku, "POS", product.stock, qty, codes);
+          lines.push({
+            sku,
+            name: product.name,
+            price: product.price,
+            qty,
+            serials: codes,
+          });
         }
         cash = integer(b.cash);
         card = integer(b.card);
@@ -202,6 +222,20 @@ export async function retail(tx: Tx, u: User, b: Record<string, unknown>) {
         data: { stock: { increment: units } },
       });
       valid(changed.count === 1);
+    }
+    if (line.serials?.length) {
+      const sold = kind === "sale";
+      const update = await tx.serial.updateMany({
+        where: {
+          tenantId,
+          sku: line.sku,
+          serial: { in: line.serials },
+          location: sold ? "POS" : "SOLD",
+          sale: sold ? null : original,
+        },
+        data: { location: sold ? "SOLD" : "POS", sale: sold ? id : null },
+      });
+      valid(update.count === line.serials.length);
     }
     await tx.movement.create({
       data: { tenantId, operationId: id, sku: line.sku, units },

@@ -76,14 +76,17 @@ model Audit {
 }
 
 model Product {
-  tenantId String
-  tenant   Tenant     @relation(fields: [tenantId], references: [id])
-  sku      String
-  name     String
-  price    Int
-  stock    Int
-  minimum  Int
-  moves    Movement[]
+  reserve   Int        @default(0)
+  purchases Purchase[]
+  serials   Serial[]
+  tenantId  String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  sku       String
+  name      String
+  price     Int
+  stock     Int
+  minimum   Int
+  moves     Movement[]
 
   @@id([tenantId, sku])
 }
@@ -135,4 +138,31 @@ model Movement {
   units       Int
 
   @@id([tenantId, operationId, sku])
+}
+
+model Purchase {
+  tenantId  String
+  id        String
+  sku       String
+  product   Product  @relation(fields: [tenantId, sku], references: [tenantId, sku])
+  supplier  String
+  units     Int
+  received  Int      @default(0)
+  cost      Int
+  createdAt DateTime @default(now())
+
+  @@id([tenantId, id])
+}
+
+model Serial {
+  tenantId   String
+  serial     String
+  sku        String
+  product    Product @relation(fields: [tenantId, sku], references: [tenantId, sku])
+  purchaseId String
+  location   String
+  sale       String?
+
+  @@id([tenantId, serial])
+  @@index([tenantId, sku, location])
 }

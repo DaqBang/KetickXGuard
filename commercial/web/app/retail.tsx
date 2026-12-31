@@ -7,6 +7,7 @@ type Product = {
   price: number;
   stock: number;
   minimum: number;
+  reserve: number;
 };
 type Shift = {
   id: string;
@@ -18,7 +19,7 @@ type Receipt = {
   id: string;
   actor: string;
   kind: string;
-  lines: (Product & { qty: number })[];
+  lines: (Product & { qty: number; serials?: string[] })[];
   original: string | null;
   reason: string;
   cash: number;
@@ -28,10 +29,19 @@ type Receipt = {
 };
 export type RetailData = {
   products?: Product[];
+  serials?: { sku: string; location: string; serial: string }[];
+  purchases?: {
+    id: string;
+    sku: string;
+    units: number;
+    received: number;
+    cost: number;
+    supplier: string;
+  }[];
   shifts?: Shift[];
   receipts?: Receipt[];
 };
-type Props = {
+export type Props = {
   data: RetailData & { role: string; company?: string };
   busy: boolean;
   send: (type: string, fields: Record<string, unknown>) => Promise<boolean>;
@@ -115,7 +125,7 @@ export function Retail({ data, busy, send, t }: Props) {
         )}
         {print.lines.map((l) => (
           <div className="line" key={l.sku}>
-            {l.name} × {l.qty}
+            {l.name} × {l.qty} {l.serials?.join(", ")}
             <span>{money(l.qty * l.price)}</span>
           </div>
         ))}
@@ -321,13 +331,40 @@ export function Retail({ data, busy, send, t }: Props) {
                 onSubmit={(e) => {
                   const d = form(e);
                   void submit("sale", {
-                    items: cart,
+                    items: cart.map((l, i) => ({
+                      ...l,
+                      serials: d.getAll("serial" + i),
+                    })),
                     cash: sen(d.get("cash")),
                     card: sen(d.get("card")),
                     qr: sen(d.get("qr")),
                   });
                 }}
               >
+                {cart.map((l, i) => {
+                  const available =
+                    data.serials?.filter(
+                      (s) => s.location === "POS" && s.sku === l.sku,
+                    ) || [];
+                  return available.length ? (
+                    <fieldset key={l.sku}>
+                      <legend>
+                        {l.sku} ·{" "}
+                        {t("Pilih nombor siri", "Select serial numbers")}
+                      </legend>
+                      {available.map((s) => (
+                        <label key={s.serial} className="flex! items-center">
+                          <input
+                            type="checkbox"
+                            name={"serial" + i}
+                            value={s.serial}
+                          />
+                          {s.serial}
+                        </label>
+                      ))}
+                    </fieldset>
+                  ) : null;
+                })}
                 {amount("cash", t("Tunai", "Cash"), total)}
                 {amount("card", t("Kad", "Card"))}
                 {amount("qr", "QR")}

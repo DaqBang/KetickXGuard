@@ -1,4 +1,6 @@
 "use client";
+import { Stock } from "./stock";
+import { Boxes } from "lucide-react";
 import { Retail, type RetailData } from "./retail";
 import { ShoppingCart } from "lucide-react";
 import { useState, useEffect, useRef, ReactNode } from "react";
@@ -187,6 +189,8 @@ export default function Home() {
   if (admin) pages.push([<Users />, t("Syarikat", "Companies")]);
   const retailPage = pages.length;
   if (!admin) pages.push([<ShoppingCart />, "POS"]);
+  const stockPage = pages.length;
+  if (owner) pages.push([<Boxes />, t("Stok", "Inventory")]);
   function form(
     type: string,
     fields: ReactNode,
@@ -313,6 +317,9 @@ export default function Home() {
             {t("Muat semula", "Refresh")}
           </button>
         </div>
+        {owner && page === stockPage && (
+          <Stock data={data} t={t} busy={busy} send={send} />
+        )}
         {!admin && page === retailPage && (
           <Retail t={t} data={data} busy={busy} send={send} />
         )}
