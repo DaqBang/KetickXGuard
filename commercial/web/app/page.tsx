@@ -1,4 +1,6 @@
 "use client";
+import { CRM } from "./crm";
+import { Contact } from "lucide-react";
 import { Documents, type Doc } from "./documents";
 import { FileText } from "lucide-react";
 import { Stock } from "./stock";
@@ -16,6 +18,8 @@ import {
 import { Frame, Filter, brand, useDisplay } from "./ui";
 type Account = { login: string; role: string; enabled: boolean };
 type Workspace = RetailData & {
+  link?: string;
+  shared?: string;
   documents?: Doc[];
   mfa: boolean;
   secret?: string;
@@ -196,6 +200,8 @@ export default function Home() {
   if (owner) pages.push([<Boxes />, t("Stok", "Inventory")]);
   const documentsPage = pages.length;
   if (owner) pages.push([<FileText />, t("Dokumen", "Documents")]);
+  const clientsPage = pages.length;
+  if (owner) pages.push([<Contact />, "CRM"]);
   function form(
     type: string,
     fields: ReactNode,
@@ -322,6 +328,16 @@ export default function Home() {
             {t("Muat semula", "Refresh")}
           </button>
         </div>
+        {owner && page === clientsPage && (
+          <CRM
+            documents={data.documents || []}
+            t={t}
+            busy={busy}
+            shared={data.shared}
+            link={data.link}
+            send={send}
+          />
+        )}
         {owner && page === documentsPage && (
           <Documents
             documents={data.documents || []}

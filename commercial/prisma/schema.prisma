@@ -169,13 +169,15 @@ model Serial {
 }
 
 model Client {
-  tenantId  String
-  tenant    Tenant     @relation(fields: [tenantId], references: [id])
-  id        String     @default(uuid())
-  name      String
-  contact   String
-  followUp  String?
-  documents Document[]
+  portalHash   String?    @unique
+  portalExpiry DateTime?
+  tenantId     String
+  tenant       Tenant     @relation(fields: [tenantId], references: [id])
+  id           String     @default(uuid())
+  name         String
+  contact      String
+  followUp     String?
+  documents    Document[]
 
   @@id([tenantId, id])
   @@unique([tenantId, contact])

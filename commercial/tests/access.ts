@@ -206,6 +206,23 @@ async function main() {
   console.log(
     "PASS quote, invoice, deposit replay, overpayment guard and reversal",
   );
+  const clientId = invoice.client.id;
+  await action("follow", { clientId, day: "2027-01-08" });
+  const shared = (await action("share", { clientId })).data;
+  assert.equal(shared.documents[0].client.portalHash, undefined);
+  const requestPortal = { type: "portal", token: shared.link };
+  const customer = (await call("", requestPortal)).data;
+  assert.equal(customer.documents[0].paid, 50000);
+  assert.equal(customer.users, undefined);
+  assert.equal(customer.documents[0].client, undefined);
+  await call(
+    other.cookie,
+    { type: "share", actor: prefix + "b", clientId },
+    409,
+  );
+  await action("unshare", { clientId });
+  await call("", requestPortal, 403);
+  console.log("PASS scoped read-only portal and revocation");
   await call(second.cookie, {
     type: "revoke",
     actor: prefix + "a",

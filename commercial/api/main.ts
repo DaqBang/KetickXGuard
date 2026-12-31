@@ -1,3 +1,4 @@
+import { crm, portal } from "./crm";
 import { docs, docView, documents } from "./documents";
 import { stock, stockTypes } from "./stock";
 import { retail, retailTypes, retailView } from "./retail";
@@ -110,6 +111,7 @@ class Access {
     if (req.headers.origin !== origin || !req.is("application/json"))
       throw new ForbiddenException();
     valid(b && typeof b.type === "string");
+    if (b.type === "portal") return portal(b.token);
     const sid = digest(
       req.headers.cookie?.match(/(?:^|; )kx_session=([a-f0-9]{64})/)?.[1] || "",
     );
@@ -174,6 +176,10 @@ class Access {
             rate("security:" + u.id);
             const result = await security(tx, u, b, sid);
             return { ...(await view(tx, u, sid)), ...result };
+          }
+          if (["share", "unshare", "follow"].includes(String(b.type))) {
+            const output = await crm(tx, u, b);
+            return { ...(await view(tx, u, sid)), ...output };
           }
           if (b.type === "revoke") {
             const sessions = await tx.session.findMany({

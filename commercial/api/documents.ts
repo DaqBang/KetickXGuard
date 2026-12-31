@@ -10,7 +10,18 @@ export async function docView(tx: Tx, u: User) {
     documents: await tx.document.findMany({
       where: { tenantId },
       orderBy: { createdAt: "desc" },
-      include: { client: true, payments: { orderBy: { createdAt: "desc" } } },
+      include: {
+        client: {
+          select: {
+            id: true,
+            name: true,
+            contact: true,
+            followUp: true,
+            portalExpiry: true,
+          },
+        },
+        payments: { orderBy: { createdAt: "desc" } },
+      },
     }),
   };
 }
