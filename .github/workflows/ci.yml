@@ -143,12 +143,28 @@ jobs:
       - run: bash ci/run.sh browser bash ci/services.sh browser
       - *artifacts
 
+  hosting:
+    name: Production container and recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services: *database
+    steps:
+      - *checkout
+      - *node
+      - *install
+      - *migrate
+      - run: docker build -t kx22 .
+      - name: Exercise container, shutdown and encrypted restore
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash ci/hosting.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
   status:
     name: Final CI Status
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     if: always()
-    needs: [legacy, types, security, build, integration, browser]
+    needs: [legacy, types, security, build, integration, browser, hosting]
     defaults:
       run:
         working-directory: .
@@ -159,4 +175,4 @@ jobs:
         run: |
           echo '## CI results' >> "$GITHUB_STEP_SUMMARY"
           jq -r 'to_entries[] | "- \(.key) · \(.value.result)"' <<< "$RESULTS" >> "$GITHUB_STEP_SUMMARY"
-          jq -e 'length == 6 and all(.[]; .result == "success")' <<< "$RESULTS"
+          jq -e 'length == 7 and all(.[]; .result == "success")' <<< "$RESULTS"

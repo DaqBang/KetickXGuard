@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!prisma.config.ts
+!prisma/**
+!api/**
+!web/**
+!hosting/supervise.mjs
+**/node_modules
+**/.next
+**/.env*
+**/*.tsbuildinfo
+**/next-env.d.ts
+**/*.pem
+**/*.key
